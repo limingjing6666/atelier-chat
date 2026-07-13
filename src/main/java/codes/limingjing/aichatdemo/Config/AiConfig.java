@@ -9,6 +9,7 @@ import dev.langchain4j.rag.content.retriever.EmbeddingStoreContentRetriever;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.langchain4j.store.embedding.chroma.ChromaApiVersion;
 import dev.langchain4j.store.embedding.chroma.ChromaEmbeddingStore;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -24,8 +25,8 @@ public class AiConfig {
                 .build();
     }
 
-    @Bean
-    public EmbeddingStore<TextSegment>  embeddingStore(){
+    @Bean("knowledgeStore")
+    public EmbeddingStore<TextSegment>  knowledgeStore(){
         return ChromaEmbeddingStore.builder()
                 .baseUrl("http://localhost:8010")
                 .apiVersion(ChromaApiVersion.V2)
@@ -35,10 +36,23 @@ public class AiConfig {
                 .build();
     }
 
+    @Bean("memoryStore")
+    public EmbeddingStore<TextSegment>  memoryStore(){
+        return ChromaEmbeddingStore.builder()
+                .baseUrl("http://localhost:8010")
+                .apiVersion(ChromaApiVersion.V2)
+                .collectionName("chat_memory_vectors")
+                .logRequests(true)
+                .logResponses(true)
+                .build();
+    }
+
+
+
 
     @Bean
     public ContentRetriever contentRetriever(
-            EmbeddingStore<TextSegment> store,
+            @Qualifier("memoryStore") EmbeddingStore<TextSegment> store,
             EmbeddingModel model
     ){
 
@@ -50,7 +64,7 @@ public class AiConfig {
 
                 .maxResults(3)
 
-                .minScore(0.7)
+                .minScore(0.3)
 
                 .build();
 

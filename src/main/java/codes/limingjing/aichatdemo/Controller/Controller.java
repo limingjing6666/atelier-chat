@@ -4,23 +4,25 @@ import codes.limingjing.aichatdemo.Common.BaseContext;
 import codes.limingjing.aichatdemo.Pojo.ChatSession;
 import codes.limingjing.aichatdemo.Pojo.Person;
 import codes.limingjing.aichatdemo.Service.*;
+import dev.langchain4j.data.embedding.Embedding;
+import dev.langchain4j.data.segment.TextSegment;
+import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.service.Result;
 import dev.langchain4j.service.TokenStream;
 import dev.langchain4j.service.tool.ToolExecution;
+import dev.langchain4j.store.embedding.EmbeddingStore;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.io.IOException;
 import java.util.List;
 
 
 @RestController
+@Slf4j
 public class Controller {
 
 
@@ -44,6 +46,13 @@ public class Controller {
     @Autowired
    private personExtractor personExtractor;
 
+    @Autowired
+    private EmbeddingModel embeddingModel;
+
+    @Autowired
+    @Qualifier("memoryStore")
+    private EmbeddingStore<TextSegment> embeddingStore;
+
     /**
      * 会话元数据服务。
      * 流式对话完成时调用 touch() 更新 updateTime/messageCount/preview，
@@ -62,11 +71,11 @@ public class Controller {
     public String sendMessage(@RequestParam(value = "message",defaultValue = "hello") String message){
         Result<String> chat = aiFunctionService.chat(message);
         String content = chat.content();
-        System.out.println("Ai最终回复："+content);
+        log.info("Ai最终回复：{}", content);
         List<ToolExecution> toolExecutions = chat.toolExecutions();
         for (ToolExecution toolExecution : toolExecutions) {
-            System.out.println("工具名称："+toolExecution.request().name());
-            System.out.println("工具参数："+toolExecution.request().arguments());
+            log.info("工具名称：{}", toolExecution.request().name());
+            log.info("工具参数：{}", toolExecution.request().arguments());
 
         }
         return content;
@@ -101,7 +110,9 @@ public class Controller {
     public SseEmitter chat(@RequestParam("sessionId") String sessionId,
                            @RequestParam("userMessage") String userMessage){
 
-        SseEmitter emitter = new SseEmitter(0L);
+        // 设置 5 分钟超时，避免长连接泄露
+        SseEmitter emitter = new SseEmitter(300_000L);
+        emitter.onTimeout(emitter::complete);
 
         // 防御：sessionId 不存在直接报错，避免静默失败
         ChatSession session = chatSessionService.getById(sessionId);
@@ -134,35 +145,40 @@ public class Controller {
         tokenStream.onPartialResponse(token -> {
                     fullReply.append(token);
                     try {
-                        System.out.print(token);
-                        emitter.send(token);
-                    } catch (IOException e) {
+                        // 用 JSON 对象包装 token，避免直接发 String 时 \n 破坏 SSE 结构
+                        // 且自动使用 UTF-8 编码，防止中文乱码。
+                        emitter.send(java.util.Collections.singletonMap("text", token), org.springframework.http.MediaType.APPLICATION_JSON);
+                    } catch (Exception e) {
                         emitter.completeWithError(e);
                     }
                 })
                 .beforeToolExecution(beforeToolExecution -> {
-                    System.out.println();
+                    log.info("准备执行工具...");
                 })
                 .onToolExecuted(toolExecutionResult -> {
-                    try {
-                        System.out.println(toolExecutionResult.result());
-                        emitter.send("【工具执行】" + toolExecutionResult.result());
-                    } catch (IOException e) {
-                        emitter.completeWithError(e);
-                    }
+                    log.info("工具执行完毕，正在生成回复...");
+                    // 注意：不要把 toolExecutionResult.result() 发给前端！
+                    // 这会让用户的聊天界面充满恶心的 JSON 源码。大模型自己会根据这个结果生成自然语言。
                 })
                 .onCompleteResponse(response -> {
-                    System.out.println();
+                    log.info("对话流处理完成，sessionId={}", sessionId);
                     // 流完成：更新会话元数据
                     chatSessionService.touch(sessionId, fullReply.toString());
                     if (isFirstMessage) {
                         chatSessionService.autoTitleFromFirstMessage(sessionId, userMessage);
                     }
+                    //新增：把这轮对话存入向量库，实现长期语义记忆
+                    //格式：把用户问题和ai回复拼在一起，形成一段完整的对话摘要
+                    String conversationSnippet = "用户问："+ userMessage +"\nAI回答："+fullReply.toString();
+                    TextSegment segment = TextSegment.from(conversationSnippet);
+                    Embedding embedding = embeddingModel.embed(segment).content();
+                    embeddingStore.add(embedding,segment);
+
                     emitter.complete();
                 })
                 .onError(emitter::completeWithError)
                 .start();
-        System.out.println(emitter);
+        log.info("SseEmitter initialized: {}", emitter);
 
         return emitter;
     }
@@ -170,27 +186,26 @@ public class Controller {
     @GetMapping(value = "/stream", produces = "text/event-stream;charset=UTF-8")
     public SseEmitter streamChat(@RequestParam(value = "message",defaultValue = "请创作一首诗句") String message) {
 
-        SseEmitter emitter = new SseEmitter(0L);
+        SseEmitter emitter = new SseEmitter(300_000L);
+        emitter.onTimeout(emitter::complete);
 
         TokenStream tokenStream = streamingAssistant.chat(message);
 
         tokenStream.onPartialResponse(token -> {
             try {
-                System.out.print(token);
-                emitter.send(token);
-            }catch (IOException e){
+                emitter.send(java.util.Collections.singletonMap("text", token), org.springframework.http.MediaType.APPLICATION_JSON);
+            }catch (Exception e){
                 emitter.completeWithError(e);}
             })
                 .onCompleteResponse(response -> {
-                    System.out.println();
+                    log.info("/stream 流处理完成");
                     emitter.complete();
                 })
                 .onError(emitter::completeWithError)
                 .start();
-        System.out.println(emitter);
+        log.info("SseEmitter initialized for /stream: {}", emitter);
 
         return emitter;
-
 
     }
 

@@ -2,16 +2,24 @@ package codes.limingjing.aichatdemo.FunctionCall;
 
 import codes.limingjing.aichatdemo.Mapper.BookMapper;
 import codes.limingjing.aichatdemo.Pojo.Book;
+import codes.limingjing.aichatdemo.Pojo.ChatSession;
+import codes.limingjing.aichatdemo.Pojo.Memo;
 import codes.limingjing.aichatdemo.Query.bookQuery;
+import codes.limingjing.aichatdemo.Service.ChatSessionService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
+import dev.langchain4j.agent.tool.ToolMemoryId;
 import jakarta.mail.*;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -24,12 +32,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Properties;
+import java.util.*;
 
 
+@Slf4j
 public class Tools {
 
 
@@ -53,6 +59,12 @@ public class Tools {
 
     @Autowired
     private RestTemplate restTemplate;
+
+    @Autowired
+    private MongoTemplate mongoTemplate;
+
+    @Autowired
+    private ChatSessionService  chatSessionService;
 
     @Tool(name = "multiply", value = "用于乘法计算的工具（注意此方法的方法的返回值是int类型，注意防止计算结果溢出，如果计算数值过大，可以放弃此工具，返回提示：结果过大无法计算的提示）")
     public int multiply(int a, int b) {
@@ -160,6 +172,62 @@ public class Tools {
         } catch (Exception e) {
             return "查询失败：" + e.getMessage();
         }
+    }
+
+    /**
+     * 1. 记笔记工具
+     * 当大模型觉得用户说的话很重要（比如用户的个人信息、喜好、约定等），
+     * 大模型会自动调用这个工具，把事实写进 MongoDB。
+     */
+    @Tool("把用户的关键事实、个人信息或喜好保存到长期记忆（备忘录）中")
+    public String saveMemory(@ToolMemoryId String sessionId,
+                             @P("提取出需要记住的、精炼的核心事实。例如：'用户的妻子叫小红'") String fact) {
+        //通过会话id获取用户信息
+        ChatSession session = chatSessionService.getById(sessionId);
+        String username = session.getUserName();
+
+
+        Memo memo = new Memo();
+        memo.setUserName(username);
+        memo.setFact(fact);
+        memo.setCreateTime(new Date());
+
+        mongoTemplate.save(memo);
+
+        return "记忆已成功保存至长期备忘录";
+    }
+
+
+    /**
+     * 2. 查笔记工具
+     * 当大模型回答问题前，如果发现需要提取之前记住的信息，
+     * 它会自动调用这个工具，去 MongoDB 里进行正则模糊搜索。
+     */
+    @Tool("从长期记忆（备忘录）中搜索之前保存过的用户个人信息或事实")
+    public String searchMemory(@ToolMemoryId String sessionId,
+                               @P("要搜索的核心关键词") String keyword) {
+
+        //通过会话id获取用户信息
+        ChatSession session = chatSessionService.getById(sessionId);
+        String username = session.getUserName();
+
+
+        Query query = new Query();
+        // 搜索属于该用户，并且事实内容中包含这个 keyword 的记录（忽略大小写）
+        query.addCriteria(Criteria.where("userName").is(username)
+                .and("fact").regex(keyword, "i"));
+
+        List<Memo> memos = mongoTemplate.find(query, Memo.class);
+
+        if (memos.isEmpty()) {
+            return "长期记忆中没有找到与该关键词相关的信息";
+        }
+
+        StringBuilder result = new StringBuilder("从长期记忆中找到了以下相关事实：\n");
+        for (Memo memo : memos) {
+            result.append("- ").append(memo.getFact()).append("\n");
+        }
+        return result.toString();
     }
 
     private String parseWeatherResponse(String json) throws Exception {

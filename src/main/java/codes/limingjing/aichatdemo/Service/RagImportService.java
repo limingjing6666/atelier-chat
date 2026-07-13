@@ -10,6 +10,7 @@ import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.langchain4j.store.embedding.EmbeddingStoreIngestor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -20,6 +21,7 @@ public class RagImportService {
     private  EmbeddingModel embeddingModel;
 
     @Autowired
+    @Qualifier("knowledgeStore")
     private  EmbeddingStore<TextSegment> embeddingStore;
 
 

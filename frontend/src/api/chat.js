@@ -81,11 +81,18 @@ export async function streamChat({ sessionId, userMessage, onToken, onDone, onEr
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8');
 
-  // 初始化 eventsource-parser
-  const parser = createParser((event) => {
-    if (event.type === 'event') {
+  // 初始化 eventsource-parser (版本 3.x 要求传对象)
+  const parser = createParser({
+    onEvent(event) {
       if (event.data !== undefined) {
-        onToken?.(event.data);
+        try {
+          // 后端现在发送的是 JSON 包装的格式: {"text": "..."}，以防止多行文本破坏 SSE 格式
+          const payload = JSON.parse(event.data);
+          onToken?.(payload.text || '');
+        } catch (e) {
+          // 兼容之前的纯文本格式或工具调用格式
+          onToken?.(event.data);
+        }
       }
     }
   });

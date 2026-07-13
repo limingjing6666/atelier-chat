@@ -9,6 +9,7 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Date;
 import java.util.List;
@@ -233,13 +234,13 @@ public class ChatSessionService {
      *   1. 删 chat_sessions 里的元数据
      *   2. 调 MongoChatMemoryStore.deleteMessages() 删 chat_memories 里的消息
      *
-     * 注意：两个删除不保证原子性（没开事务）。
-     * 万一第一步成功第二步失败，会留下"孤儿消息"（侧栏看不到了但 chat_memories 里还在）。
-     * 兜底方案：定时任务清理 chat_memories 里 _id 不在 chat_sessions 里的记录。
+     * 注意：这里开启了 @Transactional 保证操作原子性。
+     * （前提：MongoDB 需要配置为副本集或分片集群，单节点会报错）。
      *
      * @param sessionId 要删除的会话 ID
      * @return 是否真的删了一条（false 说明 sessionId 本来就不存在）
      */
+   @Transactional
     public boolean delete(String sessionId) {
         // 第一步：删元数据
         Query query = Query.query(Criteria.where("_id").is(sessionId));

@@ -30,7 +30,7 @@ public class JwtTokenInterceptor implements HandlerInterceptor {
             log.info("jwt校验:{}", token);
             Claims claims = JwtUtil.parseJWT("limingjing6666", token);
             String username = claims.get("username").toString();
-            log.info("当前用户名：", username);
+            log.info("当前用户名：{}", username);
             //将当前用户id存入threadLocal
             BaseContext.setCurrentUserName(username);
             //3、通过，放行

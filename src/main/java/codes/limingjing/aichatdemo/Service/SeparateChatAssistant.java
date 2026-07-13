@@ -12,7 +12,8 @@ import static dev.langchain4j.service.spring.AiServiceWiringMode.EXPLICIT;
         wiringMode = EXPLICIT,
         streamingChatModel = "openAiStreamingChatModel",
         chatMemoryProvider = "chatMemoryProvider",
-        tools = "tools"
+        tools = "tools",
+        contentRetriever = "contentRetriever"
 )
 public interface SeparateChatAssistant {
 
