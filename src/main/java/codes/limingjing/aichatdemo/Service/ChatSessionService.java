@@ -43,7 +43,7 @@ import java.util.UUID;
  *   mongoTemplate.remove(query, Class, COLLECTION);               // 删所有匹配的
  *
  *   // 排序
- *   Query.query(Criteria.where("userId").is(x)).with(Sort.by(Sort.Direction.DESC, "updateTime"))
+ *   Query.query(Criteria.where("userName").is(x)).with(Sort.by(Sort.Direction.DESC, "updateTime"))
  */
 @Service
 public class ChatSessionService {
@@ -74,24 +74,24 @@ public class ChatSessionService {
     /**
      * 创建一个新会话，生成 sessionId 并写入 chat_sessions。
      *
-     * sessionId 格式：<userId>-<8位UUID去横线>
+     * sessionId 格式：<username>-<8位UUID去横线>
      * 例：limingjing-aB3f9c2d
      *
      * 这个 ID 同时也是 memoryId（前端拿到后调 /seq?sessionId=...），
      * 必须保证全局唯一且可读，所以选了"用户名 + 随机串"的折中方案。
      *
-     * @param userId 用户标识
+     * @param username 用户名（来自 BaseContext.getCurrentUserName()）
      * @return 新建好的 ChatSession 文档（带生成的 id 和时间戳）
      */
-    public ChatSession create(String userId) {
+    public ChatSession create(String username) {
         ChatSession session = new ChatSession();
 
-        // 生成 sessionId：userId + 8 位随机串
+        // 生成 sessionId：username + 8 位随机串
         // 8 位 = 2^32 ≈ 42 亿种组合，单用户下碰撞概率极低（生日悖论 ~65k 才有可能）
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
-        session.setId(userId + "-" + suffix);
+        session.setId(username + "-" + suffix);
 
-        session.setUserId(userId);
+        session.setUserName(username);
         session.setTitle("新会话");              // 默认标题，发了第一条消息后会被自动改名
         session.setCreateTime(new Date());        // 创建时间
         session.setUpdateTime(new Date());        // 初始 updateTime = createTime
@@ -134,12 +134,12 @@ public class ChatSessionService {
      *
      * 用于前端侧栏渲染。
      *
-     * @param userId 用户标识
+     * @param username 用户名（来自 BaseContext）
      * @return 会话列表，可能为空（用户还没有任何会话时）
      */
-    public List<ChatSession> listByUser(String userId) {
-        // 第一步：构造查询条件 userId = xxx
-        Query query = Query.query(Criteria.where("userId").is(userId));
+    public List<ChatSession> listByUser(String username) {
+        // 第一步：构造查询条件 userName = xxx
+        Query query = Query.query(Criteria.where("userName").is(username));
 
         // 第二步：加排序 .with(Sort.by(...))
         // Sort.Direction.DESC = 倒序；"updateTime" = 按这个字段排
@@ -258,6 +258,43 @@ public class ChatSessionService {
     }
 
 
+
+    // ====================================================================
+    // 8. 批量清理空会话
+    // ====================================================================
+
+    /**
+     * 清理某个用户的所有"空会话"（messageCount == 0）。
+     *
+     * 当前主要被 StartupCleanup 调用。
+     * 早期版本 bug 会在 chat_sessions 里留空记录，前端懒加载修好后，
+     * 这个清理就成了一次性维护任务。
+     *
+     * 实现：find 出所有空会话的 id 列表，再复用 delete() 方法逐个删除。
+     * delete() 内部会同时清 chat_memories，保证数据一致性。
+     *
+     * @param username 要清理的用户名
+     * @return 删掉了多少条
+     */
+    public int cleanupEmptySessions(String username) {
+        Query findEmpty = Query.query(
+                Criteria.where("userName").is(username)
+                        .and("messageCount").is(0)
+        );
+        List<ChatSession> emptySessions = mongoTemplate.find(findEmpty, ChatSession.class, COLLECTION);
+
+        if (emptySessions.isEmpty()) {
+            return 0;
+        }
+
+        int deleted = 0;
+        for (ChatSession session : emptySessions) {
+            if (delete(session.getId())) {
+                deleted++;
+            }
+        }
+        return deleted;
+    }
 
     // ====================================================================
     // 工具方法

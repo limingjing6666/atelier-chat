@@ -1,10 +1,16 @@
 <script setup>
 /**
  * MessageList. Scrollable transcript.
- * Auto-scrolls to bottom whenever messages change or a token streams in.
- * Watches DOM directly via watchEffect on `messages` (no scroll listeners).
+ *
+ * Auto-scrolls to bottom when messages change.
+ *
+ * 关键:用 rAF throttle,流式过程每秒几十个 token 不再触发几十次 smooth scroll
+ * (平滑滚动有动画,被快速打断时会卡顿抖动)。
+ *
+ * 顺带:
+ *   - 只在"用户已经在底部"时自动滚动,避免用户向上翻看历史时被强行拽到底部
  */
-import { ref, watch, nextTick } from 'vue';
+import { ref, watch, nextTick, onUnmounted } from 'vue';
 import MessageItem from './MessageItem.vue';
 import EmptyState from './EmptyState.vue';
 
@@ -15,19 +21,38 @@ defineEmits(['pick-prompt']);
 
 const scroller = ref(null);
 
-// Re-scroll after Vue has flushed the DOM update.
+// rAF 节流:同一帧内多次调用只触发最后一次
+let pendingRaf = null;
+function scheduleScroll() {
+  if (pendingRaf !== null) return;
+  pendingRaf = requestAnimationFrame(() => {
+    pendingRaf = null;
+    if (!scroller.value) return;
+    // 用户已经在底部(或非常接近)才自动滚,否则尊重用户的滚动位置
+    const distanceToBottom =
+      scroller.value.scrollHeight -
+      scroller.value.scrollTop -
+      scroller.value.clientHeight;
+    if (distanceToBottom < 80) {
+      scroller.value.scrollTop = scroller.value.scrollHeight;
+    }
+  });
+}
+
+// 监听消息内容变化(join 所有 content 拿到一个字符串做依赖)
 watch(
   () => props.messages.map(m => m.content).join(''),
-  async () => {
-    await nextTick();
-    if (scroller.value) {
-      scroller.value.scrollTo({
-        top: scroller.value.scrollHeight,
-        behavior: 'smooth'
-      });
-    }
+  () => {
+    scheduleScroll();
   }
 );
+
+onUnmounted(() => {
+  if (pendingRaf !== null) {
+    cancelAnimationFrame(pendingRaf);
+    pendingRaf = null;
+  }
+});
 </script>
 
 <template>
@@ -48,7 +73,8 @@ watch(
 .chat {
   flex: 1;
   overflow-y: auto;
-  scroll-behavior: smooth;
+  /* 不再设 scroll-behavior: smooth;改用 JS 立即滚动,
+     配合 rAF throttle,避免 smooth 动画互相打断 */
   padding: 2rem 1.75rem 1rem;
 }
 .chat-inner {

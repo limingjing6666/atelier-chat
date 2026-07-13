@@ -4,23 +4,37 @@
  * and owns the chat stream lifecycle via useChatStream().
  */
 import { computed, ref, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
 import Sidebar from '@/components/layout/Sidebar.vue';
 import BrandHeader from '@/components/layout/BrandHeader.vue';
 import MessageList from '@/components/chat/MessageList.vue';
 import ChatInput from '@/components/chat/ChatInput.vue';
-import { useChatStream } from '@/composables/useChatStream';
+import { storeToRefs } from 'pinia';
+import { useChatStore } from '@/stores/chat';
+import { useAuthStore } from '@/stores/auth';
+
+const chatStore = useChatStore();
+const authStore = useAuthStore();
 
 const {
   messages,
   isStreaming,
   error,
-  sessionId,
+  sessionId
+} = storeToRefs(chatStore);
+
+const {
   send,
   switchSession,
   newSession,
   deleteCurrent,
   cancel
-} = useChatStream();
+} = chatStore;
+
+// 当前用户(Sidebar 底部显示用户名 + 头像用)
+const { user } = storeToRefs(authStore);
+const { logout } = authStore;
+const router = useRouter();
 
 const canSend = computed(() => !isStreaming.value);
 
@@ -88,6 +102,12 @@ onMounted(() => {
   // 输入框自动 focus
   inputRef.value?.focus();
 });
+
+// 登出:清掉本地 token + 路由跳 /login
+function onLogout() {
+  logout();                  // useAuth 内部清状态 + tokenStore
+  router.push('/login');
+}
 </script>
 
 <template>
@@ -95,9 +115,11 @@ onMounted(() => {
     <Sidebar
       ref="sidebarRef"
       :active-id="sessionId"
+      :username="user?.userName || ''"
       @new-chat="onNewChat"
       @select-chat="onSelectChat"
       @delete-chat="onDeleteChat"
+      @logout="onLogout"
     />
 
     <main class="main-content">

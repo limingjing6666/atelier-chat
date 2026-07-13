@@ -1,59 +1,83 @@
 package codes.limingjing.aichatdemo.Util;
 
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.security.Keys;
 
+import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Date;
 import java.util.Map;
 
+/**
+ * JWT 工具类。
+ *
+ * JJWT 0.12+ API 改动总结(从 0.9.1 升级过来):
+ *   - Jwts.builder() 的 .setClaims() / .setExpiration()  →  改成 .claims() / .expiration()
+ *   - .signWith(algorithm, keyBytes)                 →  改成 .signWith(SecretKey 对象)
+ *   - Jwts.parser().setSigningKey(keyBytes)           →  改成 .verifyWith(SecretKey 对象)
+ *   - .parseClaimsJws(token).getBody()                →  改成 .parseSignedClaims(token).getPayload()
+ *
+ * 密钥处理:
+ *   0.12+ 强制要求 HS256 密钥 ≥ 32 字节、HS384 ≥ 48、HS512 ≥ 64,
+ *   不够就抛 WeakKeyException。
+ *   为了让任何长度的密钥字符串都能用(项目里写死的 "limingjing6666" 只有 13 字节),
+ *   这里用 SHA-256 把任意输入哈希成 32 字节,作为最终密钥。
+ *   升级建议:把密钥抽到 application.yaml,别再写死。
+ */
 public class JwtUtil {
+
     /**
-     * 生成jwt
-     * 使用Hs256算法, 私匙使用固定秘钥
+     * 把任意长度字符串密钥转成 32 字节 SecretKey(适配 HS256 最低要求)。
+     * 用 SHA-256 派生,而不是直接用密钥字节,这样:
+     *   - 密钥不需要凑够 32 字节也能用
+     *   - 同样输入字符串永远得到同样 32 字节(确定性)
+     *   - 比裸字符串安全一点(增加了一次哈希,防字典攻击)
+     */
+    private static SecretKey deriveKey(String secretKey) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256")
+                    .digest(secretKey.getBytes(StandardCharsets.UTF_8));
+            return Keys.hmacShaKeyFor(hash);
+        } catch (NoSuchAlgorithmException e) {
+            // SHA-256 是 JVM 必带的算法,这里理论上不会触发
+            throw new IllegalStateException("SHA-256 算法不可用", e);
+        }
+    }
+
+    /**
+     * 生成 JWT。
      *
-     * @param secretKey jwt秘钥
-     * @param ttlMillis jwt过期时间(毫秒)
-     * @param claims    设置的信息
-     * @return
+     * @param secretKey 任意长度的密钥字符串
+     * @param ttlMillis 过期时间(毫秒)
+     * @param claims    自定义 claims(会塞进 JWT payload)
+     * @return 签名后的 JWT 字符串
      */
     public static String createJWT(String secretKey, long ttlMillis, Map<String, Object> claims) {
-        // 指定签名的时候使用的签名算法，也就是header那部分
-        SignatureAlgorithm signatureAlgorithm = SignatureAlgorithm.HS256;
-
-        // 生成JWT的时间
         long expMillis = System.currentTimeMillis() + ttlMillis;
         Date exp = new Date(expMillis);
 
-        // 设置jwt的body
-        JwtBuilder builder = Jwts.builder()
-                // 如果有私有声明，一定要先设置这个自己创建的私有的声明，这个是给builder的claim赋值，一旦写在标准的声明赋值之后，就是覆盖了那些标准的声明的
-                .setClaims(claims)
-                // 设置签名使用的签名算法和签名使用的秘钥
-                .signWith(signatureAlgorithm, secretKey.getBytes(StandardCharsets.UTF_8))
-                // 设置过期时间
-                .setExpiration(exp);
-
-        return builder.compact();
+        return Jwts.builder()
+                .claims(claims)                                  // 0.12+ 用 claims()
+                .expiration(exp)                                 // 0.12+ 用 expiration()
+                .signWith(deriveKey(secretKey), Jwts.SIG.HS256)  // 0.12+ 直接指定算法常量
+                .compact();
     }
 
     /**
-     * Token解密
+     * 解析并校验 JWT,失败抛 JwtException 子类。
      *
-     * @param secretKey jwt秘钥 此秘钥一定要保留好在服务端, 不能暴露出去, 否则sign就可以被伪造, 如果对接多个客户端建议改造成多个
-     * @param token     加密后的token
-     * @return
+     * @param secretKey 与生成时一致的密钥字符串
+     * @param token      客户端传来的 JWT
+     * @return 解码后的 Claims(payload)
      */
     public static Claims parseJWT(String secretKey, String token) {
-        // 得到DefaultJwtParser
-        Claims claims = Jwts.parser()
-                // 设置签名的秘钥
-                .setSigningKey(secretKey.getBytes(StandardCharsets.UTF_8))
-                // 设置需要解析的jwt
-                .parseClaimsJws(token).getBody();
-        return claims;
+        return Jwts.parser()
+                .verifyWith(deriveKey(secretKey))    // 0.12+ 用 verifyWith()
+                .build()
+                .parseSignedClaims(token)             // 0.12+ 用 parseSignedClaims()
+                .getPayload();                        // 0.12+ 用 getPayload()
     }
-
 }

@@ -138,10 +138,32 @@
         </dependency>
 
 
+        <!--
+            JJWT 0.12.x 模块化拆分了:
+              - jjwt-api      API(编译期)
+              - jjwt-impl     实现(运行时)
+              - jjwt-jackson  JSON 序列化(运行时)
+
+            0.9.1 整个包在内部用了 javax.xml.bind.DatatypeConverter 做 base64,
+            这个类 Java 11 之后从 JDK 移除了,跑在 Java 17 上 ClassNotFoundException。
+            0.11+ 重写底层实现,不再依赖 DatatypeConverter。
+        -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
-            <artifactId>jjwt</artifactId>
-            <version>0.9.1</version>
+            <artifactId>jjwt-api</artifactId>
+            <version>0.12.6</version>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>0.12.6</version>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>0.12.6</version>
+            <scope>runtime</scope>
         </dependency>
 
 

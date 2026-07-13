@@ -23,7 +23,7 @@ import java.util.Date;
  * 文档结构示例：
  * {
  *   "_id":          "limingjing-aB3xY9",
- *   "userId":       "limingjing",
+ *   "userName":     "limingjing",
  *   "title":        "Spring Boot 启动报错",
  *   "createTime":   ISODate("2026-07-13T..."),
  *   "updateTime":   ISODate("2026-07-13T..."),
@@ -59,12 +59,16 @@ import java.util.Date;
 @Document(collection = "chat_sessions")
 public class ChatSession {
 
-    /** 会话 ID，前端用它调 /seq，后端用它当 @MemoryId，建议格式：<userId>-<6位随机> */
+    /** 会话 ID，前端用它调 /seq，后端用它当 @MemoryId，建议格式：<userName>-<6位随机> */
     @Id
     private String id;
 
-    /** 用户标识。暂时写死 "limingjing"，将来接登录系统换成真实 userId */
-    private String userId;
+    /**
+     * 所属用户名。
+     * 取自 BaseContext.getCurrentUserName()（由 JwtTokenInterceptor 写入）。
+     * MongoDB 里字段名 userName（与 Java 字段同名，Spring Data 默认映射）。
+     */
+    private String userName;
 
     /** 会话标题，侧栏主显示用。默认取首条 user 消息前 30 字 */
     private String title;

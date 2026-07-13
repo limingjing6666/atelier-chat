@@ -1,5 +1,6 @@
 package codes.limingjing.aichatdemo.Controller;
 
+import codes.limingjing.aichatdemo.Common.BaseContext;
 import codes.limingjing.aichatdemo.Pojo.ChatSession;
 import codes.limingjing.aichatdemo.Pojo.Person;
 import codes.limingjing.aichatdemo.Service.*;
@@ -109,6 +110,20 @@ public class Controller {
                     "sessionId 不存在: " + sessionId + "，请先调用 POST /v1/api/sessions 创建"));
             return emitter;
         }
+
+        // 归属校验：这个会话是不是当前登录用户的？
+        // 防止 userA 拿到 userB 的 sessionId 后调 /seq 偷看 / 注入 userB 的记忆。
+        String currentUsername = BaseContext.getCurrentUserName();
+        if (currentUsername == null) {
+            emitter.completeWithError(new IllegalStateException("未登录"));
+            return emitter;
+        }
+        if (!currentUsername.equals(session.getUserName())) {
+            emitter.completeWithError(new IllegalAccessException(
+                    "无权访问此 session（归属不匹配）"));
+            return emitter;
+        }
+
         boolean isFirstMessage = (session.getMessageCount() == 0);
 
         // 累积 token，用于流结束后写 preview 字段

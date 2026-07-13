@@ -2,10 +2,14 @@
 /**
  * MessageItem. A single chat message with avatar.
  *
- * - User messages: right-aligned, lime avatar with initial, subtle bubble bg.
- * - AI messages: left-aligned, outlined avatar, transparent bubble,
- *   rendered through markdown for full formatting.
- * - Streaming cursor sits at the end of the bubble content.
+ * 关键性能/视觉决定:
+ *   - 流式过程(message.streaming=true):显示原文 + cursor,
+ *     每个字符即时显示,不跑 markdown 解析。
+ *   - 流结束:切到 markdown 渲染,一次性 parse + sanitize + v-html,
+ *     之后不再重渲染。
+ *
+ * 这样避免了"每个 token 都跑一遍 marked.parse + DOMPurify"的性能坑,
+ * 也避免了"半截 markdown 渲染闪烁"的视觉问题。
  */
 import { computed } from 'vue';
 import { renderMarkdown } from '@/utils/markdown';
@@ -14,8 +18,10 @@ const props = defineProps({
   message: { type: Object, required: true }
 });
 
-const renderedContent = computed(() => {
-  if (props.message.role === 'user') return null;
+// 流结束后才计算 markdown,流过程中返回 null 走原文渲染
+const renderedHtml = computed(() => {
+  if (props.message.streaming) return null;
+  if (props.message.role === 'user') return null;            // 用户消息始终原文
   return renderMarkdown(props.message.content);
 });
 
@@ -27,10 +33,23 @@ const initial = computed(() => (props.message.role === 'user' ? 'L' : 'A'));
     <div :class="['avatar', message.role]">{{ initial }}</div>
 
     <div class="bubble">
-      <div v-if="renderedContent !== null" class="md" v-html="renderedContent"></div>
-      <template v-else>{{ message.content }}</template>
+      <!-- 流式过程中:纯文本 + cursor,无 markdown 开销 -->
+      <template v-if="message.streaming">
+        <span class="plain-text">{{ message.content }}</span>
+        <span class="cursor" aria-hidden="true"></span>
+      </template>
 
-      <span v-if="message.streaming" class="cursor" aria-hidden="true"></span>
+      <!-- 流结束且是 AI 消息:一次性渲染 markdown -->
+      <div
+        v-else-if="message.role === 'ai' && renderedHtml"
+        class="md"
+        v-html="renderedHtml"
+      ></div>
+
+      <!-- 用户消息:纯文本(pre-wrap 保留换行) -->
+      <template v-else>
+        {{ message.content }}
+      </template>
     </div>
   </article>
 </template>
@@ -92,6 +111,12 @@ const initial = computed(() => (props.message.role === 'user' ? 'L' : 'A'));
   padding-right: 0;
   padding-top: 0.4375rem;
   white-space: normal;
+}
+
+/* 流式过程显示的纯文本,inline 让 cursor 跟在最后一个字符后面 */
+.plain-text {
+  white-space: pre-wrap;
+  word-wrap: break-word;
 }
 
 .cursor {

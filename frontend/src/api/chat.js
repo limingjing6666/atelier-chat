@@ -1,25 +1,30 @@
 /**
- * Chat API client.
+ * Chat API client (SSE 流式对话).
  *
- * All backend endpoints live behind the Vite dev proxy at /api/*
- * (see vite.config.js). In production, /api is reverse-proxied to the
- * Spring Boot service.
+ * 用 fetch + ReadableStream + TextDecoderStream 处理 SSE。
+ * 不走 client.js 的 request() 因为后者解析 JSON,SSE 是 text/event-stream。
+ * 但 fetch options 走 buildAuthedOptions() 自动塞 authentication header。
  *
- * To add a new endpoint, export a new function here. Keep all network
- * calls in this folder so callers don't import fetch() directly.
+ * 后端:
+ *   POST /api/seq  body: sessionId + userMessage(form-encoded)
+ *   produces: text/event-stream;charset=UTF-8
+ *
+ * SSE 事件格式(Spring SseEmitter.send(token) 默认):
+ *   data: <token>\n\n
+ *
+ * 关于编码:
+ *   TextDecoderStream 内部用 TextDecoder('utf-8') 解码,
+ *   处理多字节字符跨 chunk 的情况(自动 buffer 不完整序列)。
+ *   字节流本身是浏览器原生拿到的原始字节,不会被预先转码。
  */
+
+import { buildAuthedOptions } from './client';
+import { createParser } from 'eventsource-parser';
 
 const API_BASE = '/api';
 
 /**
  * Stream a chat completion from the backend.
- *
- * POST /api/seq with form-encoded body (avoids URL-length limit on long messages).
- * Reads the SSE response chunk-by-chunk via fetch + ReadableStream so we can
- * cancel cleanly via AbortController.
- *
- * Spring's SseEmitter.send(token) emits default 'message' events of the form:
- *     data: <token>\n\n
  *
  * @param {Object}   opts
  * @param {string}   opts.sessionId    Server-side session ID (= memoryId in LangChain4j)
@@ -31,20 +36,39 @@ const API_BASE = '/api';
  * @returns {Promise<void>}
  */
 export async function streamChat({ sessionId, userMessage, onToken, onDone, onError, signal }) {
+  // form-encoded body
+  const body = new URLSearchParams({ sessionId, userMessage }).toString();
+
+  // 关键:走 buildAuthedOptions,自动塞 authentication header
+  const opts = buildAuthedOptions({
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+      'Accept': 'text/event-stream'
+    },
+    formEncoded: true,         // 告诉 helper:body 已经是字符串,不要再 JSON.stringify
+    body,
+    signal
+  });
+
   let response;
   try {
-    response = await fetch(`${API_BASE}/seq`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
-        'Accept': 'text/event-stream'
-      },
-      body: new URLSearchParams({ sessionId, userMessage }).toString(),
-      signal
-    });
+    response = await fetch(`${API_BASE}/seq`, opts);
   } catch (err) {
     if (err.name === 'AbortError') return;          // expected on cancel
     onError?.(err);
+    return;
+  }
+
+  // 401:token 无效 → 跳登录(由 client.js 集中处理,但这里是 SSE,不走 request(),
+  // 所以这里手动处理)
+  if (response.status === 401) {
+    localStorage.removeItem('atelier.token');
+    localStorage.removeItem('atelier.username');
+    if (!window.location.pathname.startsWith('/login')) {
+      window.location.href = '/login';
+    }
+    onError?.(new Error('登录已过期,请重新登录'));
     return;
   }
 
@@ -56,31 +80,23 @@ export async function streamChat({ sessionId, userMessage, onToken, onDone, onEr
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8');
-  let buffer = '';
+
+  // 初始化 eventsource-parser
+  const parser = createParser((event) => {
+    if (event.type === 'event') {
+      if (event.data !== undefined) {
+        onToken?.(event.data);
+      }
+    }
+  });
 
   try {
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-
-      // SSE events are separated by a blank line (\n\n).
-      // Split, keep the trailing partial chunk in buffer.
-      let splitIdx;
-      while ((splitIdx = buffer.indexOf('\n\n')) !== -1) {
-        const rawEvent = buffer.slice(0, splitIdx);
-        buffer = buffer.slice(splitIdx + 2);
-        const data = parseSseData(rawEvent);
-        if (data !== null) onToken?.(data);
-      }
+      parser.feed(decoder.decode(value, { stream: true }));
     }
-
-    // Flush any trailing data without a final blank line.
-    if (buffer.trim().length > 0) {
-      const data = parseSseData(buffer);
-      if (data !== null) onToken?.(data);
-    }
-
+    // No trailing data flush needed, parser handles it.
     onDone?.();
   } catch (err) {
     if (err.name === 'AbortError') return;
@@ -88,21 +104,4 @@ export async function streamChat({ sessionId, userMessage, onToken, onDone, onEr
   } finally {
     try { reader.releaseLock(); } catch { /* noop */ }
   }
-}
-
-/**
- * Extract the concatenated `data:` payload from one raw SSE event block.
- * Returns null if the event has no data lines (e.g. comments, retries).
- */
-function parseSseData(rawEvent) {
-  const lines = rawEvent.split('\n');
-  const dataLines = [];
-  for (const line of lines) {
-    if (line.startsWith('data:')) {
-      // Per spec: strip leading single space if present.
-      dataLines.push(line.slice(5).replace(/^ /, ''));
-    }
-    // We intentionally ignore `event:`, `id:`, `retry:`, and `:` comments.
-  }
-  return dataLines.length > 0 ? dataLines.join('\n') : null;
 }

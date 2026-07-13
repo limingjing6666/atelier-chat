@@ -1,22 +1,24 @@
 <script setup>
 /**
- * Sidebar. Left-side session list.
+ * Sidebar. Left-side session list + user area.
  *
  * 数据流：
  *   mounted → fetchSessions → listSessions() API → 渲染
  *   用户点"新对话" → emit('new-chat') → ChatView 调 newSession() → fetchSessions 刷新
  *   用户点某条 → emit('select-chat', id) → ChatView 调 switchSession()
  *   hover → 显示删除按钮 → emit('delete-chat', id) → ChatView 调 deleteCurrent() → fetchSessions 刷新
+ *   底部用户区:显示当前用户名 + 登出按钮(emit('logout'))
  *
  * active session 由 ChatView 通过 :active-id 传入，匹配上的项加 active 样式。
  */
-import { ref, onMounted } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import { listSessions } from '@/api/sessions';
 
 const props = defineProps({
-  activeId: { type: String, default: null }
+  activeId: { type: String, default: null },
+  username: { type: String, default: '' }
 });
-const emit = defineEmits(['new-chat', 'select-chat', 'delete-chat']);
+const emit = defineEmits(['new-chat', 'select-chat', 'delete-chat', 'logout']);
 
 const sessions = ref([]);
 const isLoading = ref(false);
@@ -72,6 +74,21 @@ function onDelete(e, id) {
     emit('delete-chat', id);
   }
 }
+
+function onLogout() {
+  if (confirm('确定要退出登录吗？')) {
+    emit('logout');
+  }
+}
+
+// 用户名首字母(中文取最后那个字),作为头像显示
+const avatarLetter = computed(() => {
+  const name = (props.username || '').trim();
+  if (!name) return '?';
+  // 中文:取最后一个字;英文:取首字母大写
+  const lastChar = name.charAt(name.length - 1);
+  return lastChar.toUpperCase();
+});
 </script>
 
 <template>
@@ -145,8 +162,21 @@ function onDelete(e, id) {
 
     <div class="sidebar-footer">
       <div class="user-profile">
-        <div class="avatar">L</div>
-        <span class="username">liming.ting01</span>
+        <div class="avatar">{{ avatarLetter }}</div>
+        <span class="username" :title="username">{{ username || '未登录' }}</span>
+        <button
+          v-if="username"
+          class="logout-btn"
+          @click="onLogout"
+          title="退出登录"
+          aria-label="退出登录"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" y1="12" x2="9" y2="12"></line>
+          </svg>
+        </button>
       </div>
     </div>
   </aside>
@@ -294,14 +324,14 @@ function onDelete(e, id) {
 .user-profile {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.625rem;
   padding: 0.5rem;
   border-radius: var(--r-md);
 }
 
 .avatar {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-fg);
@@ -310,10 +340,38 @@ function onDelete(e, id) {
   justify-content: center;
   font-weight: 600;
   font-size: 12px;
+  flex-shrink: 0;
 }
 
 .username {
   font-size: var(--fs-sm);
   color: var(--fg);
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.logout-btn {
+  background: transparent;
+  border: none;
+  color: var(--fg-subtle);
+  cursor: pointer;
+  padding: 0.375rem;
+  border-radius: var(--r-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color var(--t-fast), background var(--t-fast);
+}
+
+.logout-btn:hover {
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.1);
+}
+
+.logout-btn svg {
+  width: 14px;
+  height: 14px;
 }
 </style>

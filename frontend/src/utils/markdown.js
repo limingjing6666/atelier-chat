@@ -1,5 +1,7 @@
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
+import { markedHighlight } from 'marked-highlight';
+import hljs from 'highlight.js';
 
 // =====================================================================
 // marked configuration (global, applied once)
@@ -10,6 +12,14 @@ marked.setOptions({
   html: false,      // Raw HTML in source is escaped (defense in depth)
   linkify: true     // Auto-detect bare URLs
 });
+
+marked.use(markedHighlight({
+  langPrefix: 'hljs language-',
+  highlight(code, lang) {
+    const language = hljs.getLanguage(lang) ? lang : 'plaintext';
+    return hljs.highlight(code, { language }).value;
+  }
+}));
 
 // Force links to open safely in a new tab.
 const baseRenderer = new marked.Renderer();
@@ -36,6 +46,7 @@ export function renderMarkdown(text) {
   const raw = marked.parse(preprocessedText);
   return DOMPurify.sanitize(raw, {
     USE_PROFILES: { html: true },
+    ADD_TAGS: ['think'],
     // Block dangerous URL schemes (javascript:, data:, vbscript:).
     // DOMPurify default already handles this; the explicit list is belt+suspenders.
     FORBID_ATTR: ['style', 'onerror', 'onload', 'onclick'],

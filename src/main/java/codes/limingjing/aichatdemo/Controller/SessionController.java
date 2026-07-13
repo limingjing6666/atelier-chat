@@ -1,5 +1,6 @@
 package codes.limingjing.aichatdemo.Controller;
 
+import codes.limingjing.aichatdemo.Common.BaseContext;
 import codes.limingjing.aichatdemo.Config.MongoChatMemoryStore;
 import codes.limingjing.aichatdemo.Pojo.ChatSession;
 import codes.limingjing.aichatdemo.Service.ChatSessionService;
@@ -20,7 +21,7 @@ import java.util.Map;
  *
  * 路由（在 /v1/api/sessions 下）：
  *   POST   /                       新建一个会话，返回会话元数据
- *   GET    /?userId=xxx            列出该用户的所有会话，按更新时间倒序
+ *   GET    /                       列出当前用户的所有会话，按更新时间倒序
  *   GET    /{id}                   查一个会话的元数据（不存在返回 404）
  *   GET    /{id}/message           查一个会话的完整历史消息（前端切会话时用）
  *   PATCH  /{id}                   改名（body: { "title": "..." }）
@@ -30,16 +31,18 @@ import java.util.Map;
  *   前端 → Controller(这里) → ChatSessionService → MongoTemplate → chat_sessions collection
  *                                            ↘ MongoChatMemoryStore（仅查消息时用）
  *
- * 关于 userId：
- *   当前 demo 阶段 userId 写死成 "limingjing"，因为没有登录系统。
- *   等接登录后，前端从 token 拿 userId，传进来即可，不需要改后端代码。
+ * 关于身份认证：
+ *   所有 endpoint 都从 JwtTokenInterceptor 走过，
+ *   拦截器把当前用户名写入 BaseContext（ThreadLocal）。
+ *   这里统一调 BaseContext.getCurrentUserName() 取，
+ *   不再接受前端传 userId / username 之类的参数（避免前端伪造身份）。
+ *
+ *   如果取出来是 null，说明拦截器没拦住这个请求（配置错误），
+ *   直接 401 让前端重新登录。
  */
 @RestController
 @RequestMapping("/v1/api/sessions")
 public class SessionController {
-
-    /** 默认用户标识。接登录系统后这行可以删掉，前端会在 body / query 里带 userId */
-    private static final String DEFAULT_USER_ID = "limingjing";
 
     @Autowired
     private ChatSessionService chatSessionService;
@@ -51,16 +54,25 @@ public class SessionController {
     @Autowired
     private MongoChatMemoryStore mongoChatMemoryStore;
 
+    /**
+     * 从 ThreadLocal 取当前登录的用户名。
+     * 取不到说明拦截器没覆盖到这个请求路径（配置 bug），抛 401 兜底。
+     */
+    private String currentUsernameOrThrow() {
+        String username = BaseContext.getCurrentUserName();
+        if (username == null || username.isBlank()) {
+            throw new IllegalStateException("未登录或会话已失效");
+        }
+        return username;
+    }
+
     // ====================================================================
     // 1. 新建会话  POST /v1/api/sessions
     // ====================================================================
     /**
-     * 创建一个新会话并返回元数据。
+     * 为当前登录用户新建一个会话。
      *
-     * 请求体（可选）：
-     *   { "userId": "limingjing" }
-     * 不传 body 或不传 userId 都会用默认值。
-     *
+     * 请求体：忽略（用户名从 ThreadLocal 拿，不接受前端传入）
      * 返回：
      *   200 + 完整的 ChatSession 文档（含自动生成的 id、createTime 等）
      *
@@ -69,32 +81,25 @@ public class SessionController {
      *   - 用这个 id 调 /seq 流式对话
      */
     @PostMapping()
-    public ChatSession createSession(@RequestBody(required = false) Map<String, String> body) {
-        String userId = DEFAULT_USER_ID;
-        if (body != null && body.get("userId") != null && !body.get("userId").isBlank()) {
-            userId = body.get("userId");
-        }
-        return chatSessionService.create(userId);
+    public ChatSession createSession() {
+        String username = currentUsernameOrThrow();
+        return chatSessionService.create(username);
     }
 
     // ====================================================================
-    // 2. 列出会话  GET /v1/api/sessions?userId=xxx
+    // 2. 列出会话  GET /v1/api/sessions
     // ====================================================================
     /**
-     * 列出指定用户的所有会话，按 updateTime 倒序（最新的在前）。
+     * 列出当前用户的所有会话，按 updateTime 倒序（最新的在前）。
      *
-     * 用于侧栏渲染。
+     * 用于侧栏渲染。不接受 userId 参数：永远返回"我"的会话。
      *
-     * 查询参数：
-     *   userId  可选，不传走默认 "limingjing"
-     *
-     * 返回：
-     *   200 + ChatSession 数组（可能为空数组）
+     * 返回：200 + ChatSession 数组（可能为空）
      */
     @GetMapping()
-    public List<ChatSession> listSessions(
-            @RequestParam(name = "userId", required = false, defaultValue = DEFAULT_USER_ID) String userId) {
-        return chatSessionService.listByUser(userId);
+    public List<ChatSession> listSessions() {
+        String username = currentUsernameOrThrow();
+        return chatSessionService.listByUser(username);
     }
 
     // ====================================================================
@@ -106,16 +111,18 @@ public class SessionController {
      * 返回：
      *   200 + ChatSession
      *   404 如果 id 不存在
-     *
-     * 主要用于：
-     *   - 前端切会话前先校验"这个会话存不存在"
-     *   - /seq 流完成时 touch() 之前先确认元数据存在
+     *   403 如果这个会话不属于当前用户
      */
     @GetMapping("/{id}")
     public ResponseEntity<ChatSession> getSession(@PathVariable("id") String id) {
         ChatSession session = chatSessionService.getById(id);
         if (session == null) {
             return ResponseEntity.notFound().build();
+        }
+        // 归属校验：别人的会话不能看
+        String username = currentUsernameOrThrow();
+        if (!username.equals(session.getUserName())) {
+            return ResponseEntity.status(403).build();
         }
         return ResponseEntity.ok(session);
     }
@@ -134,27 +141,20 @@ public class SessionController {
      *   ]
      *
      * 注意 URL 是 /message（单数），跟 ChatSession 的 messages 字段名一致。
-     * 路径里没用 /messages 是为了和已有 stub 路径保持一致，
-     * 如果你想用复数，全局替换即可。
-     *
-     * 为什么不直接返回 ChatMemoryDocument（带 _id、messages 嵌套结构）：
-     *   - 前端不需要 _id、嵌套结构
-     *   - 拍平成 {role, content} 数组，前端处理更简单
-     *   - 不暴露内部数据结构，将来换存储后端不需要改前端
      */
     @GetMapping("/{id}/message")
     public ResponseEntity<List<Map<String, String>>> getMessages(@PathVariable("id") String id) {
-        // 先校验 session 存在
         ChatSession session = chatSessionService.getById(id);
         if (session == null) {
             return ResponseEntity.notFound().build();
         }
+        // 归属校验：别人的会话不能读历史
+        String username = currentUsernameOrThrow();
+        if (!username.equals(session.getUserName())) {
+            return ResponseEntity.status(403).build();
+        }
 
-        // 从 MongoChatMemoryStore 拿原始消息
-        // 这里返回的 List 是 LangChain4j 的 ChatMessage 多态对象
         List<ChatMessage> messages = mongoChatMemoryStore.getMessages(id);
-
-        // 转换成前端友好的扁平结构
         List<Map<String, String>> result = new ArrayList<>();
         for (ChatMessage msg : messages) {
             Map<String, String> entry = new HashMap<>();
@@ -165,7 +165,6 @@ public class SessionController {
                 entry.put("role", "ai");
                 entry.put("content", aiMsg.text());
             }
-            // SystemMessage / ToolMessage 暂不返回给前端
             result.add(entry);
         }
         return ResponseEntity.ok(result);
@@ -175,14 +174,13 @@ public class SessionController {
     // 5. 改名  PATCH /v1/api/sessions/{id}
     // ====================================================================
     /**
-     * 用户主动改会话标题。
+     * 当前用户改自己的会话标题。
      *
-     * 请求体：
-     *   { "title": "Spring Boot 启动报错" }
-     *
+     * 请求体：{ "title": "Spring Boot 启动报错" }
      * 返回：
      *   200 + { "success": true }
      *   400 如果 title 为空
+     *   403 如果不属于当前用户
      *   404 如果会话不存在
      */
     @PatchMapping("/{id}")
@@ -200,6 +198,10 @@ public class SessionController {
         if (session == null) {
             return ResponseEntity.notFound().build();
         }
+        String username = currentUsernameOrThrow();
+        if (!username.equals(session.getUserName())) {
+            return ResponseEntity.status(403).build();
+        }
         chatSessionService.rename(id, title.trim());
         return ResponseEntity.ok(Map.of("success", true));
     }
@@ -208,16 +210,25 @@ public class SessionController {
     // 6. 删除会话  DELETE /v1/api/sessions/{id}
     // ====================================================================
     /**
-     * 删除会话。需要两步：
+     * 当前用户删自己的会话。需要两步：
      *   1. 删 chat_sessions 里的元数据
      *   2. 联动删 chat_memories 里的消息（避免孤儿数据）
      *
      * 返回：
      *   200 + { "success": true }   删成功
+     *   403                          不属于当前用户
      *   404                          id 不存在
      */
     @DeleteMapping("/{id}")
     public ResponseEntity<Map<String, Object>> delete(@PathVariable("id") String id) {
+        ChatSession session = chatSessionService.getById(id);
+        if (session == null) {
+            return ResponseEntity.notFound().build();
+        }
+        String username = currentUsernameOrThrow();
+        if (!username.equals(session.getUserName())) {
+            return ResponseEntity.status(403).build();
+        }
         boolean deleted = chatSessionService.delete(id);
         if (!deleted) {
             return ResponseEntity.notFound().build();

@@ -138,3 +138,25 @@
   color: var(--fg-muted);
   text-decoration-color: var(--fg-subtle);
 }
+
+/* --- DeepSeek Reasoning (<think> blocks) --- */
+.md think {
+  display: block;
+  margin: 0 0 1em;
+  padding: 0.75em 1em;
+  background: var(--bg-elevated);
+  border-left: 3px solid var(--border);
+  color: var(--fg-muted);
+  font-size: 0.9em;
+  border-radius: 0 0.25rem 0.25rem 0;
+  position: relative;
+}
+.md think::before {
+  content: '思考过程';
+  display: block;
+  font-weight: 600;
+  font-size: 0.8em;
+  text-transform: uppercase;
+  color: var(--fg-subtle);
+  margin-bottom: 0.5em;
+}

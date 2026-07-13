@@ -1,23 +1,22 @@
 /**
  * Sessions API client.
  *
- * 与 chat.js 同级，所有会话元数据相关的网络请求都走这里。
- *
- * 后端基址：/v1/api/sessions
- * Vite dev proxy 把 /v1/* 透传到 localhost:8080（参考 vite.config.js）。
- *
- * 约定：
- *   - 所有函数返回 Promise
- *   - 失败抛 Error，调用方用 try/catch 处理
- *   - 参数 userId 都有默认值 "limingjing"，将来接登录时再换
+ * 所有调用走 client.js 的 request(),自动带 token、401 自动跳登录。
+ * 不要在这里用裸 fetch(),否则 token 不会注入。
  */
+
+import { request } from './client';
 
 const API_BASE = '/v1/api/sessions';
 
 /**
  * 默认用户标识。
- * 当前 demo 阶段没有登录系统，先写死。
- * 接入登录后：从 localStorage / cookie / store 拿真实 userId。
+ * 当前 demo 阶段没有登录系统,先写死。
+ * 接入登录后:从 BaseContext.getCurrentUserName() 拿,这里删掉。
+ *
+ * 注:已经接了登录系统的话,前端**不应该**再传 userId。
+ * SessionController 从 ThreadLocal 取,这个 DEFAULT_USER_ID 不再被调用。
+ * 留在这里只是兜底,如果将来有未登录路径需要临时建会话。
  */
 const DEFAULT_USER_ID = 'limingjing';
 
@@ -25,7 +24,7 @@ const DEFAULT_USER_ID = 'limingjing';
 // 错误处理辅助函数
 // ====================================================================
 /**
- * 把非 2xx 响应包装成 Error，方便调用方 try/catch。
+ * 把非 2xx 响应包装成 Error,方便调用方 try/catch。
  * @param {Response} res
  */
 async function ensureOk(res) {
@@ -36,7 +35,7 @@ async function ensureOk(res) {
     const body = await res.json();
     if (body && body.error) msg += `: ${body.error}`;
   } catch {
-    // 响应不是 JSON，忽略
+    // 响应不是 JSON,忽略
   }
   throw new Error(msg);
 }
@@ -45,31 +44,29 @@ async function ensureOk(res) {
 // 1. 列出某用户的所有会话
 // ====================================================================
 /**
- * @param {string} [userId]
- * @returns {Promise<Array<{id, userId, title, createTime, updateTime, messageCount, preview}>>}
+ * @returns {Promise<{ok: true, data: Array} | {ok: false, status, error}>}
  */
 export async function listSessions(userId = DEFAULT_USER_ID) {
-  const res = await fetch(`${API_BASE}?userId=${encodeURIComponent(userId)}`);
-  await ensureOk(res);
-  return res.json();
+  // 注意:带不带 userId 都行,但 token 必须有(后端从 ThreadLocal 取)
+  // 这里保留 userId 参数是为了兼容老调用点,实际上后端会忽略它
+  return request(`${API_BASE}?userId=${encodeURIComponent(userId)}`, {
+    method: 'GET'
+  }).then(r => r.ok ? r.data : Promise.reject(new Error(r.error)));
 }
 
 // ====================================================================
 // 2. 新建一个会话
 // ====================================================================
 /**
- * @param {string} [userId]
- * @returns {Promise<{id, userId, title, createTime, updateTime, messageCount, preview}>}
- *   返回值里的 id 就是后续要用的 sessionId
+ * 后端从 ThreadLocal 取 username,前端不需要也不应该传 userId。
+ * 这里保持空 body 调用。
+ * @returns {Promise<{ok: true, data: ChatSession} | ...>}
  */
 export async function createSession(userId = DEFAULT_USER_ID) {
-  const res = await fetch(API_BASE, {
+  return request(API_BASE, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ userId })
-  });
-  await ensureOk(res);
-  return res.json();
+    body: {}                  // 后端忽略 body,从 ThreadLocal 取
+  }).then(r => r.ok ? r.data : Promise.reject(new Error(r.error)));
 }
 
 // ====================================================================
@@ -77,29 +74,27 @@ export async function createSession(userId = DEFAULT_USER_ID) {
 // ====================================================================
 /**
  * @param {string} sessionId
- * @returns {Promise<Object|null>} 不存在时返回 null（而不是抛错）
+ * @returns {Promise<Object|null>} 不存在或无权访问时返回 null(而不是抛错)
  */
 export async function getSession(sessionId) {
-  const res = await fetch(`${API_BASE}/${encodeURIComponent(sessionId)}`);
-  if (res.status === 404) return null;
-  await ensureOk(res);
-  return res.json();
+  const r = await request(`${API_BASE}/${encodeURIComponent(sessionId)}`);
+  if (r.status === 404 || r.status === 403) return null;
+  if (!r.ok) throw new Error(r.error);
+  return r.data;
 }
 
 // ====================================================================
-// 4. 查一个会话的完整历史消息（切会话时用）
+// 4. 查一个会话的完整历史消息(切会话时用)
 // ====================================================================
 /**
  * @param {string} sessionId
- * @returns {Promise<Array<{role: 'user'|'ai', content: string}>>}
- *   返回的消息按时间正序排列（最早的在前）。
- *   sessionId 不存在时返回 null（前端应 fallback 到空状态）。
+ * @returns {Promise<Array|null>} 消息列表,按时间正序。sessionId 不存在或无权访问返回 null
  */
 export async function getSessionMessages(sessionId) {
-  const res = await fetch(`${API_BASE}/${encodeURIComponent(sessionId)}/message`);
-  if (res.status === 404) return null;
-  await ensureOk(res);
-  return res.json();
+  const r = await request(`${API_BASE}/${encodeURIComponent(sessionId)}/message`);
+  if (r.status === 404 || r.status === 403) return null;
+  if (!r.ok) throw new Error(r.error);
+  return r.data;
 }
 
 // ====================================================================
@@ -110,13 +105,12 @@ export async function getSessionMessages(sessionId) {
  * @param {string} title
  */
 export async function renameSession(sessionId, title) {
-  const res = await fetch(`${API_BASE}/${encodeURIComponent(sessionId)}`, {
+  const r = await request(`${API_BASE}/${encodeURIComponent(sessionId)}`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title })
+    body: { title }
   });
-  await ensureOk(res);
-  return res.json();
+  if (!r.ok) throw new Error(r.error);
+  return r.data;
 }
 
 // ====================================================================
@@ -124,13 +118,13 @@ export async function renameSession(sessionId, title) {
 // ====================================================================
 /**
  * @param {string} sessionId
- * @returns {Promise<boolean>} 是否真的删了一条（false = id 不存在）
+ * @returns {Promise<boolean>} 是否真的删了一条(false = id 不存在或无权访问)
  */
 export async function deleteSession(sessionId) {
-  const res = await fetch(`${API_BASE}/${encodeURIComponent(sessionId)}`, {
+  const r = await request(`${API_BASE}/${encodeURIComponent(sessionId)}`, {
     method: 'DELETE'
   });
-  if (res.status === 404) return false;
-  await ensureOk(res);
+  if (r.status === 404 || r.status === 403) return false;
+  if (!r.ok) throw new Error(r.error);
   return true;
 }

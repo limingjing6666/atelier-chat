@@ -1,7 +1,7 @@
 package codes.limingjing.aichatdemo.Common;
 
 public class BaseContext {
-    public static ThreadLocal<String> threadLocal = new ThreadLocal<>();
+    private static ThreadLocal<String> threadLocal = new ThreadLocal<>();
 
     public static void setCurrentUserName(String username) {
         threadLocal.set(username);
