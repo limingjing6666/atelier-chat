@@ -1,0 +1,6 @@
+JVM（Java Virtual Machine）是Java虚拟机。
+JVM负责加载class文件。
+双亲委派模型可以保证Java核心类不会被篡改。
+垃圾回收器负责回收堆内存。
+CMS是一种低停顿垃圾回收器。
+G1是JDK默认垃圾回收器。

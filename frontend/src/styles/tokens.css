@@ -1,0 +1,46 @@
+/* ============================================
+   Design Tokens (taste-skill: single accent + single theme)
+   ============================================ */
+
+:root {
+  /* --- Color: surfaces (off-black, never pure) --- */
+  --bg: #0a0a0a;
+  --bg-elevated: #141414;
+  --bg-user: #1a1a1a;
+
+  /* --- Color: text --- */
+  --fg: #ededeb;
+  --fg-muted: #8b8b8a;
+  --fg-subtle: #4a4a48;
+
+  /* --- Color: borders --- */
+  --border: #1f1f1f;
+  --border-strong: #2a2a2a;
+
+  /* --- Color: single accent (acid lime) --- */
+  --accent: #dcf575;
+  --accent-fg: #0a0a0a;
+  --accent-soft: rgba(212, 247, 106, 0.08);
+
+  /* --- Typography --- */
+  --font-sans: 'Geist', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', monospace;
+
+  /* --- Scale --- */
+  --fs-xs: 0.625rem;     /* 10px */
+  --fs-sm: 0.6875rem;    /* 11px */
+  --fs-base: 0.875rem;   /* 14px */
+  --fs-md: 0.9375rem;    /* 15px */
+  --fs-lg: 1.125rem;
+  --fs-xl: clamp(2rem, 4.2vw, 2.875rem);
+
+  /* --- Radius --- */
+  --r-sm: 0.375rem;
+  --r-md: 0.5rem;
+  --r-lg: 0.875rem;
+
+  /* --- Motion --- */
+  --t-fast: 0.15s ease;
+  --t-base: 0.25s ease;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}

@@ -1,0 +1,59 @@
+spring:
+  application:
+    name: Ai-chat-demo
+
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/ai_chat
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/atelier?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC&useSSL=false
+    username: root
+    password: ""
+mybatis:
+  #mapper配置文件
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: codes.limingjing.aichatdemo.Pojo
+  configuration:
+    #开启驼峰命名
+    map-underscore-to-camel-case: true
+
+langchain4j:
+
+
+    open-ai:
+     streaming-chat-model:
+      base-url: https://api.deepseek.com/v1
+      api-key: ""
+      model-name: deepseek-v4-flash
+
+     chat-model:
+      base-url: https://api.deepseek.com/v1
+      api-key: ""
+      model-name: deepseek-v4-flash
+
+
+      log-requests: true
+      log-responses: true
+
+
+
+
+logging:
+  level:
+    root: info
+    dev.langchain4j: debug
+
+tavily:
+ api-key: ""
+
+qqemail:
+  smtp:
+    host: smtp.qq.com
+    port: 465
+  from:
+    email: ${QQ_EMAIL_FROM:}
+  auth:
+    code: ""
+weather:
+  api-key: ""

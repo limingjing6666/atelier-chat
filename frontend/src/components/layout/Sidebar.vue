@@ -1,0 +1,319 @@
+<script setup>
+/**
+ * Sidebar. Left-side session list.
+ *
+ * 数据流：
+ *   mounted → fetchSessions → listSessions() API → 渲染
+ *   用户点"新对话" → emit('new-chat') → ChatView 调 newSession() → fetchSessions 刷新
+ *   用户点某条 → emit('select-chat', id) → ChatView 调 switchSession()
+ *   hover → 显示删除按钮 → emit('delete-chat', id) → ChatView 调 deleteCurrent() → fetchSessions 刷新
+ *
+ * active session 由 ChatView 通过 :active-id 传入，匹配上的项加 active 样式。
+ */
+import { ref, onMounted } from 'vue';
+import { listSessions } from '@/api/sessions';
+
+const props = defineProps({
+  activeId: { type: String, default: null }
+});
+const emit = defineEmits(['new-chat', 'select-chat', 'delete-chat']);
+
+const sessions = ref([]);
+const isLoading = ref(false);
+const loadError = ref(null);
+
+async function fetchSessions() {
+  isLoading.value = true;
+  loadError.value = null;
+  try {
+    sessions.value = await listSessions();
+  } catch (err) {
+    loadError.value = err.message;
+    sessions.value = [];
+  } finally {
+    isLoading.value = false;
+  }
+}
+
+onMounted(fetchSessions);
+
+// 暴露给父组件手动刷新（比如发完消息后）
+defineExpose({ refresh: fetchSessions });
+
+/** 把 ISO 时间戳格式化成"刚刚 / X 分钟前 / X 小时前 / YYYY-MM-DD" */
+function formatTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const now = Date.now();
+  const diff = Math.floor((now - d.getTime()) / 1000);
+  if (diff < 60) return '刚刚';
+  if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)} 小时前`;
+  if (diff < 86400 * 7) return `${Math.floor(diff / 86400)} 天前`;
+  // 超过一周显示日期
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function onNewChat() {
+  emit('new-chat');
+}
+
+function onSelect(id) {
+  emit('select-chat', id);
+}
+
+function onDelete(e, id) {
+  // 阻止冒泡，避免触发 li 的 onSelect
+  e.stopPropagation();
+  if (confirm('删除这个会话？消息会一起清掉。')) {
+    emit('delete-chat', id);
+  }
+}
+</script>
+
+<template>
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z" fill="var(--accent)" />
+        </svg>
+        <span class="brand-name">atelier</span>
+      </div>
+
+      <button class="new-chat-btn" @click="onNewChat">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <line x1="5" y1="12" x2="19" y2="12"></line>
+        </svg>
+        新建对话
+      </button>
+    </div>
+
+    <div class="sidebar-content">
+      <div class="section-title">最近对话</div>
+
+      <!-- 加载中 -->
+      <div v-if="isLoading" class="state">加载中...</div>
+
+      <!-- 加载失败 -->
+      <div v-else-if="loadError" class="state error" @click="fetchSessions" role="button" tabindex="0">
+        加载失败 · 点击重试
+      </div>
+
+      <!-- 空状态 -->
+      <div v-else-if="sessions.length === 0" class="state">
+        还没有会话<br />点上方"新建对话"开始
+      </div>
+
+      <!-- 会话列表 -->
+      <ul v-else class="chat-list">
+        <li
+          v-for="s in sessions"
+          :key="s.id"
+          class="chat-item"
+          :class="{ active: s.id === activeId }"
+          @click="onSelect(s.id)"
+        >
+          <div class="chat-item-left">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <span class="chat-title" :title="s.title">{{ s.title || '新会话' }}</span>
+          </div>
+          <div class="chat-item-right">
+            <span class="chat-time" :class="{ 'active-text': s.id === activeId }">
+              {{ formatTime(s.updateTime) }}
+            </span>
+            <button
+              class="delete-btn"
+              aria-label="删除会话"
+              @click="onDelete($event, s.id)"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+              </svg>
+            </button>
+          </div>
+        </li>
+      </ul>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-profile">
+        <div class="avatar">L</div>
+        <span class="username">liming.ting01</span>
+      </div>
+    </div>
+  </aside>
+</template>
+
+<style scoped>
+.sidebar {
+  width: 260px;
+  background-color: #121212;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  flex-shrink: 0;
+}
+
+.sidebar-header {
+  padding: 1.5rem 1rem 1rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  font-size: 1.125rem;
+  margin-bottom: 1.5rem;
+  color: #fff;
+}
+
+.brand-name { letter-spacing: -0.02em; }
+
+.new-chat-btn {
+  width: 100%;
+  background: var(--accent);
+  color: var(--accent-fg);
+  border: none;
+  border-radius: var(--r-md);
+  padding: 0.75rem 1rem;
+  font-size: var(--fs-base);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  transition: opacity var(--t-fast);
+}
+.new-chat-btn:hover { opacity: 0.9; }
+
+.sidebar-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem 0;
+}
+
+.section-title {
+  font-size: var(--fs-xs);
+  color: var(--fg-subtle);
+  padding: 0 1rem 0.75rem;
+  font-weight: 500;
+}
+
+.state {
+  padding: 1.5rem 1rem;
+  color: var(--fg-subtle);
+  font-size: var(--fs-sm);
+  text-align: center;
+  line-height: 1.6;
+}
+.state.error {
+  color: #f87171;
+  cursor: pointer;
+}
+.state.error:hover { color: #fca5a5; }
+
+.chat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0.5rem;
+}
+
+.chat-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--r-md);
+  cursor: pointer;
+  color: var(--fg-muted);
+  transition: background var(--t-fast), color var(--t-fast);
+  margin-bottom: 0.125rem;
+  gap: 0.5rem;
+}
+.chat-item:hover { background: var(--bg-elevated); color: var(--fg); }
+.chat-item.active { background: var(--bg-elevated); color: var(--fg); }
+
+.chat-item-left {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-title {
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-item-right {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.chat-time {
+  font-size: 10px;
+  color: var(--fg-subtle);
+}
+.chat-time.active-text { color: var(--accent); }
+
+.delete-btn {
+  display: none;
+  background: transparent;
+  border: none;
+  color: var(--fg-subtle);
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 3px;
+  transition: color var(--t-fast), background var(--t-fast);
+}
+.chat-item:hover .delete-btn { display: inline-flex; }
+.delete-btn:hover { color: #f87171; background: rgba(248, 113, 113, 0.1); }
+
+.sidebar-footer {
+  padding: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.user-profile {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem;
+  border-radius: var(--r-md);
+}
+
+.avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.username {
+  font-size: var(--fs-sm);
+  color: var(--fg);
+}
+</style>

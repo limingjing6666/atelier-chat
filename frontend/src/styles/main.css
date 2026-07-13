@@ -1,0 +1,73 @@
+/* ============================================
+   Markdown styles (used by chat AI bubbles).
+   MUST come before any other rules per CSS spec.
+   ============================================ */
+@import './markdown.css';
+
+/* ============================================
+   Self-hosted variable fonts (woff2, NOT Google Fonts <link>)
+   Place woff2 files under /public/fonts/ and uncomment the @font-face below.
+   Get files from: https://fontsource.org/variable/geist
+                   https://fontsource.org/variable/geist-mono
+   ============================================ */
+
+@font-face {
+  font-family: 'Geist';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/geist-latin-wght-normal.woff2') format('woff2-variations');
+}
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('/fonts/geist-mono-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+/* ============================================
+   Reset
+   ============================================ */
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; padding: 0; }
+
+html {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-feature-settings: 'cv11', 'ss01', 'ss03';
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  min-height: 100dvh;     /* iOS-safe viewport unit, never h-screen */
+  display: flex;
+  flex-direction: column;
+}
+
+button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+textarea, input { font: inherit; color: inherit; background: none; border: none; outline: none; resize: none; }
+
+::selection { background: var(--accent); color: var(--accent-fg); }
+
+/* ============================================
+   Utility: scrollbar (chat area)
+   ============================================ */
+.thin-scroll::-webkit-scrollbar { width: 6px; }
+.thin-scroll::-webkit-scrollbar-track { background: transparent; }
+.thin-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.thin-scroll::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }
+
+/* ============================================
+   Reduced motion (taste-skill: mandatory when MOTION > 3)
+   ============================================ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
