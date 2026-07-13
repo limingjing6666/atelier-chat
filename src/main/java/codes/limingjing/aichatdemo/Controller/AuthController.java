@@ -19,7 +19,7 @@ public class AuthController {
 
     @PostMapping("/login")
     public UserVo login(@RequestBody User user) {
-        return userService.Login(user);
+        return userService.login(user);
     }
 
 

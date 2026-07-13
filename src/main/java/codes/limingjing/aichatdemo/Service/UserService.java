@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 public interface UserService {
-    public UserVo Login(User user);
+    public UserVo login(User user);
 
     public String register(User user);
 }

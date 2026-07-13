@@ -18,7 +18,7 @@ public class UserServiceImpl implements UserService {
     @Autowired
     private UserMapper userMapper;
     @Override
-    public UserVo Login(User user) {
+    public UserVo login(User user) {
         String username = user.getUserName();
         String password = user.getPassword();
         //查询用户是否存在
@@ -27,7 +27,7 @@ public class UserServiceImpl implements UserService {
             return null;
         }
         //验证密码是否正确
-        String hashedPassword = user.getPassword();
+        String hashedPassword = userByUsername.getPassword();
         if(!BCryptUtil.verifyPassword(password,hashedPassword)){
             return null;
         }
@@ -59,7 +59,7 @@ public class UserServiceImpl implements UserService {
         User user1 = new User();
         user1.setUserName(username);
         user1.setPassword(hashedPassword);
-        Integer result = userMapper.updateUser(user1);
+        Integer result = userMapper.insertUser(user1);
         if(result == 1){
             return "注册成功！";
         }else {

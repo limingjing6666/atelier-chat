@@ -10,9 +10,9 @@ import org.apache.ibatis.annotations.Select;
 public interface UserMapper {
 
 
-    @Select("select * from user where username = #{username}")
+    @Select("select * from users where username = #{username}")
     User getUserByUsername(String username);
 
-    @Insert("insert into user(username, password) values (#{username},#{password})")
-    Integer updateUser(User user);
+    @Insert("insert into users(username, password) values (#{userName},#{password})")
+    Integer insertUser(User user);
 }
