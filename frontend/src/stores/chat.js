@@ -1,0 +1,171 @@
+import { defineStore } from 'pinia';
+import { ref, reactive } from 'vue';
+import { streamChat } from '@/api/chat';
+import { createSession, getSessionMessages, deleteSession } from '@/api/sessions';
+
+const ACTIVE_KEY = 'atelier.activeSessionId';
+
+export const useChatStore = defineStore('chat', () => {
+  const messages = ref([]);
+  const isStreaming = ref(false);
+  const error = ref(null);
+  const sessionId = ref(localStorage.getItem(ACTIVE_KEY) || null);
+
+  let abortController = null;
+
+  async function ensureSession() {
+    if (sessionId.value) return sessionId.value;
+    const s = await createSession();
+    sessionId.value = s.id;
+    localStorage.setItem(ACTIVE_KEY, s.id);
+    return s.id;
+  }
+
+  function loadHistoryIntoMessages(history) {
+    messages.value = history.map((m, i) => reactive({
+      id: Date.now() + i,
+      role: m.role,
+      content: m.content,
+      streaming: false
+    }));
+  }
+
+  async function send(text) {
+    const prompt = text.trim();
+    if (!prompt || isStreaming.value) return;
+
+    let sid;
+    try {
+      sid = await ensureSession();
+    } catch (err) {
+      error.value = '创建会话失败: ' + err.message;
+      return;
+    }
+
+    const userMsg = reactive({
+      id: Date.now(),
+      role: 'user',
+      content: prompt,
+      streaming: false
+    });
+    messages.value.push(userMsg);
+
+    const aiMsg = reactive({
+      id: Date.now() + 1,
+      role: 'ai',
+      content: '',
+      streaming: true
+    });
+    messages.value.push(aiMsg);
+
+    isStreaming.value = true;
+    error.value = null;
+    abortController = new AbortController();
+
+    try {
+      await streamChat({
+        sessionId: sid,
+        userMessage: prompt,
+        signal: abortController.signal,
+        onToken: (token) => {
+          aiMsg.content += token;
+        },
+        onError: (err) => {
+          error.value = err.message || 'Stream failed';
+        }
+      });
+    } finally {
+      aiMsg.streaming = false;
+      isStreaming.value = false;
+      abortController = null;
+    }
+  }
+
+  async function switchSession(id) {
+    if (!id || id === sessionId.value) return;
+    cancel();
+    error.value = null;
+
+    try {
+      const history = await getSessionMessages(id);
+      if (history === null) {
+        localStorage.removeItem(ACTIVE_KEY);
+        sessionId.value = null;
+        messages.value = [];
+        return;
+      }
+      sessionId.value = id;
+      localStorage.setItem(ACTIVE_KEY, id);
+      loadHistoryIntoMessages(history);
+    } catch (err) {
+      error.value = '加载会话失败: ' + err.message;
+    }
+  }
+
+  async function newSession() {
+    cancel();
+    error.value = null;
+    sessionId.value = null;
+    localStorage.removeItem(ACTIVE_KEY);
+    messages.value = [];
+  }
+
+  async function deleteCurrent() {
+    if (!sessionId.value) return;
+    cancel();
+    const idToDelete = sessionId.value;
+    try {
+      await deleteSession(idToDelete);
+    } catch (err) {
+      error.value = '删除失败: ' + err.message;
+      return;
+    }
+    sessionId.value = null;
+    localStorage.removeItem(ACTIVE_KEY);
+    messages.value = [];
+  }
+
+  function cancel() {
+    if (abortController) {
+      abortController.abort();
+      abortController = null;
+    }
+    isStreaming.value = false;
+  }
+
+  if (sessionId.value) {
+    (async () => {
+      try {
+        const history = await getSessionMessages(sessionId.value);
+        if (history === null) {
+          localStorage.removeItem(ACTIVE_KEY);
+          sessionId.value = null;
+          return;
+        }
+        if (history.length === 0) {
+          try {
+            await deleteSession(sessionId.value);
+          } catch { /* noop */ }
+          localStorage.removeItem(ACTIVE_KEY);
+          sessionId.value = null;
+          return;
+        }
+        loadHistoryIntoMessages(history);
+      } catch {
+        // network/backend down, don't block
+      }
+    })();
+  }
+
+  return {
+    messages,
+    isStreaming,
+    error,
+    sessionId,
+    send,
+    switchSession,
+    newSession,
+    deleteCurrent,
+    cancel
+  };
+});
