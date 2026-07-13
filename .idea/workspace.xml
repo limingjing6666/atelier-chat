@@ -8,31 +8,44 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="55643b46-e59f-4599-9388-68029bac25ed" name="Changes" comment="fix：修复一些小问题">
-      <change afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Pojo/Memo.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/dataSources.local.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/dataSources.local.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/dataSources/6d7e08a3-6b5b-4789-a8bb-40fd01d8c5c0.xml" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/dataSources/6d7e08a3-6b5b-4789-a8bb-40fd01d8c5c0/storage_v2/_src_/schema/information_schema.FNRwLQ.meta" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/dataSources/6d7e08a3-6b5b-4789-a8bb-40fd01d8c5c0/storage_v2/_src_/schema/mysql.osA4Bg.meta" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/dataSources/6d7e08a3-6b5b-4789-a8bb-40fd01d8c5c0/storage_v2/_src_/schema/performance_schema.kIw0nw.meta" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/dataSources/6d7e08a3-6b5b-4789-a8bb-40fd01d8c5c0/storage_v2/_src_/schema/sys.zb4BAA.meta" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/dataSources/data_sources_history.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/dataSources/data_sources_history.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/material_theme_project_new.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/material_theme_project_new.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/frontend/src/api/chat.js" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/api/chat.js" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Config/AiConfig.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Config/AiConfig.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Controller/Controller.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Controller/Controller.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/FunctionCall/Tools.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/FunctionCall/Tools.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Interceptor/JwtTokenInterceptor.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Interceptor/JwtTokenInterceptor.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Service/ChatSessionService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Service/ChatSessionService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Service/RagImportService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Service/RagImportService.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Service/SeparateChatAssistant.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Service/SeparateChatAssistant.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Config/AiConfig.class" beforeDir="false" afterPath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Config/AiConfig.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Controller/Controller.class" beforeDir="false" afterPath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Controller/Controller.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/FunctionCall/Tools$1.class" beforeDir="false" afterPath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/FunctionCall/Tools$1.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/FunctionCall/Tools.class" beforeDir="false" afterPath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/FunctionCall/Tools.class" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Service/ChatSessionService.class" beforeDir="false" afterPath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Service/ChatSessionService.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/AiChatDemoApplication.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Config/AiConfig.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Config/MongoChatMemoryStore.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Config/RagConfig.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Config/RestTemplateConfig.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Config/SeparateChatAssistantConfig.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Config/SseEmitterConfig.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Config/ToolConfig.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Config/chatMemoryConfig.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Controller/AuthController.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Controller/Controller.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Controller/SessionController.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/FunctionCall/Tools$1.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/FunctionCall/Tools.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Mapper/BookMapper.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Mapper/UserMapper.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Pojo/Book.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Pojo/ChatMemoryDocument.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Pojo/ChatMessageDocument.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Pojo/ChatSession.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Pojo/Person.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Pojo/User.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Query/bookQuery.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Service/ChatSessionService.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Service/MemoryChatAssistant.class" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Service/RagImportService.class" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Service/SeparateChatAssistant.class" beforeDir="false" afterPath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Service/SeparateChatAssistant.class" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Service/SeparateChatAssistant.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Service/StreamingAssistant.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Service/UserService.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Service/aiFunctionService.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Service/impl/UserServiceImpl.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Service/personExtractor.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Service/streamFlux.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Util/BCryptUtil.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Util/JwtUtil.class" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/target/classes/codes/limingjing/aichatdemo/Vo/UserVo.class" beforeDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -204,7 +217,7 @@
       <updated>1783410721805</updated>
       <workItem from="1783410725155" duration="20516000" />
       <workItem from="1783585137869" duration="114918000" />
-      <workItem from="1783949750867" duration="2671000" />
+      <workItem from="1783949750867" duration="3158000" />
     </task>
     <task id="LOCAL-00001" summary="项目初始化">
       <option name="closed" value="true" />
@@ -238,7 +251,15 @@
       <option name="project" value="LOCAL" />
       <updated>1783928172872</updated>
     </task>
-    <option name="localTasksCounter" value="5" />
+    <task id="LOCAL-00005" summary="fix：修复一些小问题">
+      <option name="closed" value="true" />
+      <created>1783953454824</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1783953454824</updated>
+    </task>
+    <option name="localTasksCounter" value="6" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">

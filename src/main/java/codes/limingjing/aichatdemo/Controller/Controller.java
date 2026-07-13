@@ -3,6 +3,7 @@ package codes.limingjing.aichatdemo.Controller;
 import codes.limingjing.aichatdemo.Common.BaseContext;
 import codes.limingjing.aichatdemo.Pojo.ChatSession;
 import codes.limingjing.aichatdemo.Pojo.Person;
+import codes.limingjing.aichatdemo.Pojo.UserProfile;
 import codes.limingjing.aichatdemo.Service.*;
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
@@ -45,6 +46,12 @@ public class Controller {
 
     @Autowired
    private personExtractor personExtractor;
+
+    @Autowired
+    private ProfileSummarizer profileSummarizer;
+
+    @Autowired
+    private org.springframework.data.mongodb.core.MongoTemplate mongoTemplate;
 
     @Autowired
     private EmbeddingModel embeddingModel;
@@ -140,7 +147,12 @@ public class Controller {
         // 累积 token，用于流结束后写 preview 字段
         StringBuilder fullReply = new StringBuilder();
 
-        TokenStream tokenStream = separateChatAssistant.chat(sessionId, userMessage);
+        // 查用户画像，构建动态系统提示词（第三层记忆注入）
+        UserProfile profile = mongoTemplate.findById(currentUsername, UserProfile.class);
+        String profileText = (profile != null && profile.getSummary() != null) ? profile.getSummary() : "暂无用户画像信息";
+        String systemMessage = "你是一个友好的AI助手。以下是关于当前用户的画像信息，请在回答时参考：\n" + profileText;
+
+        TokenStream tokenStream = separateChatAssistant.chat(sessionId, systemMessage, userMessage);
 
         tokenStream.onPartialResponse(token -> {
                     fullReply.append(token);
@@ -173,6 +185,27 @@ public class Controller {
                     TextSegment segment = TextSegment.from(conversationSnippet);
                     Embedding embedding = embeddingModel.embed(segment).content();
                     embeddingStore.add(embedding,segment);
+
+                    // 【新增第三层记忆】异步更新用户画像（不阻塞 SSE 响应）
+                    java.util.concurrent.CompletableFuture.runAsync(() -> {
+                        try {
+                            String username = currentUsername;
+                            // 1. 从数据库取当前用户的旧画像
+                            codes.limingjing.aichatdemo.Pojo.UserProfile userProfile = mongoTemplate.findById(username, codes.limingjing.aichatdemo.Pojo.UserProfile.class);
+                            String oldProfile = (userProfile != null && userProfile.getSummary() != null) ? userProfile.getSummary() : "暂无";
+                            
+                            // 2. 调用大模型总结新画像
+                            String newSummary = profileSummarizer.summarize(oldProfile, conversationSnippet);
+                            
+                            // 3. 写回数据库（upsert）
+                            codes.limingjing.aichatdemo.Pojo.UserProfile updated = new codes.limingjing.aichatdemo.Pojo.UserProfile(username, newSummary, new java.util.Date());
+                            mongoTemplate.save(updated);
+                            
+                            log.info("用户画像已异步更新：{}", username);
+                        } catch (Exception e) {
+                            log.warn("画像更新失败（不影响主流程）", e);
+                        }
+                    });
 
                     emitter.complete();
                 })
