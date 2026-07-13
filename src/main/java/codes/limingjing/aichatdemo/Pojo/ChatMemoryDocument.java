@@ -70,6 +70,13 @@ public class ChatMemoryDocument {
             return result;
         }
         for (ChatMessageDocument doc : messages) {
+            // 防御性：跳过 content 为 null 或空的消息。
+            // 历史原因：早期测试或某些边界情况可能写入了 null content。
+            // LangChain4j 的 AiMessage 构造器不允许 null text，遇到会抛异常导致整段历史读不出来。
+            // 空消息本来对对话上下文也没意义，直接丢。
+            if (doc.getContent() == null || doc.getContent().isEmpty()) {
+                continue;
+            }
             switch (doc.getRole()) {
                 case "user":
                     result.add(new UserMessage(doc.getContent()));
