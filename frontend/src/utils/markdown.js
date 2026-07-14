@@ -22,16 +22,19 @@ marked.use(markedHighlight({
 }));
 
 // Force links to open safely in a new tab.
-const baseRenderer = new marked.Renderer();
-const baseLink = baseRenderer.link.bind(baseRenderer);
-baseRenderer.link = (href, title, text) => {
-  const html = baseLink(href, title, text);
-  return html.replace(
-    /^<a /,
-    '<a target="_blank" rel="noopener noreferrer" '
-  );
-};
-marked.use({ renderer: baseRenderer });
+// marked v14+ 的 Renderer.link() 签名变为单个 token 对象:
+//   link(token) 其中 token = { href, title, tokens, ... }
+// 不再是旧版的 link(href, title, text) 三参数形式。
+marked.use({
+  renderer: {
+    link(token) {
+      // 用 this.parser.parseInline 把子 tokens 渲染成 HTML 文本
+      const text = this.parser.parseInline(token.tokens);
+      const title = token.title ? ` title="${token.title}"` : '';
+      return `<a href="${token.href}"${title} target="_blank" rel="noopener noreferrer">${text}</a>`;
+    }
+  }
+});
 
 // =====================================================================
 // renderMarkdown(text). Markdown -> sanitized HTML.

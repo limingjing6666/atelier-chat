@@ -5,7 +5,8 @@
 defineProps({
   sessionShort: { type: String, required: true },
   isStreaming: { type: Boolean, default: false },
-  idle: { type: Boolean, default: false }
+  idle: { type: Boolean, default: false },
+  soulName: { type: String, default: null }
 });
 defineEmits(['reset-session']);
 </script>
@@ -20,7 +21,10 @@ defineEmits(['reset-session']);
       </div>
       <div class="brand-text">
         <span class="brand-name">Atelier 助手</span>
-        <span class="brand-subtitle">智能 · 高效 · 专业</span>
+        <span class="brand-subtitle">
+          <template v-if="soulName">🤖 {{ soulName }}</template>
+          <template v-else>智能 · 高效 · 专业</template>
+        </span>
       </div>
     </div>
 

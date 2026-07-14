@@ -10,12 +10,13 @@ export const useChatStore = defineStore('chat', () => {
   const isStreaming = ref(false);
   const error = ref(null);
   const sessionId = ref(localStorage.getItem(ACTIVE_KEY) || null);
+  const pendingSoulId = ref(null); // 等待创建会话时选择的 Soul
 
   let abortController = null;
 
   async function ensureSession() {
     if (sessionId.value) return sessionId.value;
-    const s = await createSession();
+    const s = await createSession(pendingSoulId.value);
     sessionId.value = s.id;
     localStorage.setItem(ACTIVE_KEY, s.id);
     return s.id;
@@ -106,6 +107,7 @@ export const useChatStore = defineStore('chat', () => {
     cancel();
     error.value = null;
     sessionId.value = null;
+    pendingSoulId.value = null;
     localStorage.removeItem(ACTIVE_KEY);
     messages.value = [];
   }
@@ -162,6 +164,7 @@ export const useChatStore = defineStore('chat', () => {
     isStreaming,
     error,
     sessionId,
+    pendingSoulId,
     send,
     switchSession,
     newSession,

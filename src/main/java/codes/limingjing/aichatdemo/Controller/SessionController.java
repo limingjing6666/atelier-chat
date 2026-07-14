@@ -81,9 +81,9 @@ public class SessionController {
      *   - 用这个 id 调 /seq 流式对话
      */
     @PostMapping()
-    public ChatSession createSession() {
+    public ChatSession createSession(@RequestParam(required = false) String soulId) {
         String username = currentUsernameOrThrow();
-        return chatSessionService.create(username);
+        return chatSessionService.create(username, soulId);
     }
 
     // ====================================================================
@@ -160,7 +160,12 @@ public class SessionController {
             Map<String, String> entry = new HashMap<>();
             if (msg instanceof UserMessage userMsg) {
                 entry.put("role", "user");
-                entry.put("content", userMsg.singleText());
+                String content = userMsg.singleText();
+                // Strip the RAG context injected by LangChain4j before sending to frontend
+                if (content.contains("Answer using the following information:")) {
+                    content = content.substring(0, content.indexOf("Answer using the following information:")).trim();
+                }
+                entry.put("content", content);
             } else if (msg instanceof AiMessage aiMsg) {
                 entry.put("role", "ai");
                 entry.put("content", aiMsg.text());

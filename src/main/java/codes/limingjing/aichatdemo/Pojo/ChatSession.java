@@ -84,4 +84,7 @@ public class ChatSession {
 
     /** 最后一条 AI 回复的前 50 字摘要，侧栏副标题用 */
     private String preview;
+
+    /** 绑定的 Agent Soul ID。如果为空，则使用默认的系统提示词。创建后不可更改。 */
+    private String soulId;
 }

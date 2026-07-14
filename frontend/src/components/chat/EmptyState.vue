@@ -5,6 +5,7 @@
  * users have an on-ramp instead of a blank box.
  */
 import { PhSparkle, PhCode, PhLightbulb, PhPenNib } from '@phosphor-icons/vue';
+import SoulSelector from './SoulSelector.vue';
 
 const emit = defineEmits(['pick']);
 
@@ -45,6 +46,8 @@ function pick(p) {
     <div class="tag">Atelier</div>
     <h1>Begin <em>a thought</em>.</h1>
     <p>Ask anything. Responses arrive as the model produces them, token by token.</p>
+    
+    <SoulSelector />
 
     <div class="starters">
       <button

@@ -60,10 +60,13 @@ export async function listSessions(userId = DEFAULT_USER_ID) {
 /**
  * 后端从 ThreadLocal 取 username,前端不需要也不应该传 userId。
  * 这里保持空 body 调用。
+ * 可以通过 URL 参数传入 soulId，用于绑定会话的灵魂。
+ * @param {string} soulId 可选的灵魂 ID
  * @returns {Promise<{ok: true, data: ChatSession} | ...>}
  */
-export async function createSession(userId = DEFAULT_USER_ID) {
-  return request(API_BASE, {
+export async function createSession(soulId = null) {
+  const url = soulId ? `${API_BASE}?soulId=${encodeURIComponent(soulId)}` : API_BASE;
+  return request(url, {
     method: 'POST',
     body: {}                  // 后端忽略 body,从 ThreadLocal 取
   }).then(r => r.ok ? r.data : Promise.reject(new Error(r.error)));

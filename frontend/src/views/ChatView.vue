@@ -12,6 +12,7 @@ import ChatInput from '@/components/chat/ChatInput.vue';
 import { storeToRefs } from 'pinia';
 import { useChatStore } from '@/stores/chat';
 import { useAuthStore } from '@/stores/auth';
+import { listSouls } from '@/api/souls';
 
 const chatStore = useChatStore();
 const authStore = useAuthStore();
@@ -37,6 +38,28 @@ const { logout } = authStore;
 const router = useRouter();
 
 const canSend = computed(() => !isStreaming.value);
+
+// Fetch souls so we can map soulId to soul name
+const soulsList = ref([]);
+onMounted(async () => {
+  try {
+    soulsList.value = await listSouls();
+  } catch (e) {
+    console.warn('Failed to fetch souls for header mapping', e);
+  }
+});
+
+const activeSoulName = computed(() => {
+  if (!sessionId.value) return null; // No session active
+  if (!sidebarRef.value) return null;
+  // find the current session object from the sidebar's session list
+  const currentSession = sidebarRef.value.sessions?.find(s => s.id === sessionId.value);
+  if (!currentSession || !currentSession.soulId) return null;
+  
+  // map soulId to soulName
+  const soul = soulsList.value.find(s => s.id === currentSession.soulId);
+  return soul ? soul.name : '未知性格';
+});
 
 // 给 BrandHeader 显示当前 session 短 ID
 const sessionShort = computed(() => {
@@ -127,6 +150,7 @@ function onLogout() {
         :session-short="sessionShort"
         :is-streaming="isStreaming"
         :idle="messages.length === 0 && !isStreaming"
+        :soul-name="activeSoulName"
       />
 
       <MessageList :messages="messages" @pick-prompt="(t) => inputRef?.setText(t)" />

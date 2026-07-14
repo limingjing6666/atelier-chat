@@ -2,7 +2,7 @@ package codes.limingjing.aichatdemo.Controller;
 
 import codes.limingjing.aichatdemo.Common.BaseContext;
 import codes.limingjing.aichatdemo.Pojo.ChatSession;
-import codes.limingjing.aichatdemo.Pojo.Person;
+import codes.limingjing.aichatdemo.Pojo.AgentSoul;
 import codes.limingjing.aichatdemo.Pojo.UserProfile;
 import codes.limingjing.aichatdemo.Service.*;
 import dev.langchain4j.data.embedding.Embedding;
@@ -44,8 +44,7 @@ public class Controller {
     @Autowired
     private StreamingAssistant streamingAssistant;
 
-    @Autowired
-   private personExtractor personExtractor;
+
 
     @Autowired
     private ProfileSummarizer profileSummarizer;
@@ -147,10 +146,18 @@ public class Controller {
         // 累积 token，用于流结束后写 preview 字段
         StringBuilder fullReply = new StringBuilder();
 
-        // 查用户画像，构建动态系统提示词（第三层记忆注入）
+        // 构建动态系统提示词（Agent Soul + User Profile）
+        String soulContent = "你是一个中立且专业的AI助手。"; // 默认 Soul
+        if (session.getSoulId() != null && !session.getSoulId().isBlank()) {
+            AgentSoul agentSoul = mongoTemplate.findById(session.getSoulId(), AgentSoul.class);
+            if (agentSoul != null && agentSoul.getContent() != null && !agentSoul.getContent().isBlank()) {
+                soulContent = agentSoul.getContent();
+            }
+        }
+
         UserProfile profile = mongoTemplate.findById(currentUsername, UserProfile.class);
         String profileText = (profile != null && profile.getSummary() != null) ? profile.getSummary() : "暂无用户画像信息";
-        String systemMessage = "你是一个友好的AI助手。以下是关于当前用户的画像信息，请在回答时参考：\n" + profileText;
+        String systemMessage = soulContent + "\n\n# 以下是当前用户的档案（作为背景参考）：\n" + profileText;
 
         TokenStream tokenStream = separateChatAssistant.chat(sessionId, systemMessage, userMessage);
 
@@ -243,12 +250,6 @@ public class Controller {
     }
 
 
-    @GetMapping("/extractor")
-    public Person extractor(@RequestParam(value = "text",defaultValue =
-            "张伟今年二十八岁，住在北京市朝阳区建国路88号的一栋老式公寓里。每个周六清晨，他都会背着那台陪了他五年的相机，先去楼下便利店买一杯热美式，然后沿着亮马河慢慢走。他喜欢摄影，尤其爱拍晨光里遛狗的老人和河面上晃动的倒影——这习惯从他大学毕业后就养成了，算起来也有好几年。上个月他刚读完一本游记，又动了去云南旅行的念头，但眼下工作忙，只能先翻翻书架上的《国家地理》过过瘾。下午他通常会窝在沙发里，泡一壶茶，翻开一本新买的小说，偶尔抬头看看窗外灰蓝色的天空。邻居常说他是个安静的人，但只有他自己知道，那些定格的画面和文字里的远方，才是他真正热闹的世界。" )
-                                String text) {
-        return personExtractor.extractPerson(text);
-    }
 
 
 

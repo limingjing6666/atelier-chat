@@ -13,6 +13,7 @@
  */
 import { ref, computed, onMounted } from 'vue';
 import { listSessions } from '@/api/sessions';
+import SoulManagerModal from './SoulManagerModal.vue';
 
 const props = defineProps({
   activeId: { type: String, default: null },
@@ -23,6 +24,8 @@ const emit = defineEmits(['new-chat', 'select-chat', 'delete-chat', 'logout']);
 const sessions = ref([]);
 const isLoading = ref(false);
 const loadError = ref(null);
+
+const showSoulModal = ref(false);
 
 async function fetchSessions() {
   isLoading.value = true;
@@ -39,8 +42,8 @@ async function fetchSessions() {
 
 onMounted(fetchSessions);
 
-// 暴露给父组件手动刷新（比如发完消息后）
-defineExpose({ refresh: fetchSessions });
+// 暴露给父组件手动刷新和获取当前列表
+defineExpose({ refresh: fetchSessions, sessions });
 
 /** 把 ISO 时间戳格式化成"刚刚 / X 分钟前 / X 小时前 / YYYY-MM-DD" */
 function formatTime(iso) {
@@ -161,6 +164,14 @@ const avatarLetter = computed(() => {
     </div>
 
     <div class="sidebar-footer">
+      <button class="manage-souls-btn" @click="showSoulModal = true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+          <circle cx="12" cy="7" r="4"></circle>
+        </svg>
+        <span>Manage Souls</span>
+      </button>
+
       <div class="user-profile">
         <div class="avatar">{{ avatarLetter }}</div>
         <span class="username" :title="username">{{ username || '未登录' }}</span>
@@ -179,6 +190,8 @@ const avatarLetter = computed(() => {
         </button>
       </div>
     </div>
+    
+    <SoulManagerModal v-if="showSoulModal" @close="showSoulModal = false" />
   </aside>
 </template>
 
@@ -373,5 +386,28 @@ const avatarLetter = computed(() => {
 .logout-btn svg {
   width: 14px;
   height: 14px;
+}
+
+.manage-souls-btn {
+  width: 100%;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--fg-muted);
+  padding: 0.625rem;
+  border-radius: var(--r-md);
+  margin-bottom: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--t-fast);
+}
+.manage-souls-btn:hover {
+  background: var(--bg-elevated);
+  color: var(--fg);
+  border-color: var(--border-strong);
 }
 </style>

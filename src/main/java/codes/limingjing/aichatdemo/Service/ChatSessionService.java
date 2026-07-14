@@ -84,7 +84,7 @@ public class ChatSessionService {
      * @param username 用户名（来自 BaseContext.getCurrentUserName()）
      * @return 新建好的 ChatSession 文档（带生成的 id 和时间戳）
      */
-    public ChatSession create(String username) {
+    public ChatSession create(String username, String soulId) {
         ChatSession session = new ChatSession();
 
         // 生成 sessionId：username + 8 位随机串
@@ -98,6 +98,7 @@ public class ChatSessionService {
         session.setUpdateTime(new Date());        // 初始 updateTime = createTime
         session.setMessageCount(0);               // 一条消息都没有
         session.setPreview("");                   // 没有预览
+        session.setSoulId(soulId);                // 绑定的 Soul ID
 
         // insert() 会真正写入 MongoDB，如果 _id 已存在会抛 DuplicateKeyException
         return mongoTemplate.insert(session, COLLECTION);
@@ -260,42 +261,7 @@ public class ChatSessionService {
 
 
 
-    // ====================================================================
-    // 8. 批量清理空会话
-    // ====================================================================
 
-    /**
-     * 清理某个用户的所有"空会话"（messageCount == 0）。
-     *
-     * 当前主要被 StartupCleanup 调用。
-     * 早期版本 bug 会在 chat_sessions 里留空记录，前端懒加载修好后，
-     * 这个清理就成了一次性维护任务。
-     *
-     * 实现：find 出所有空会话的 id 列表，再复用 delete() 方法逐个删除。
-     * delete() 内部会同时清 chat_memories，保证数据一致性。
-     *
-     * @param username 要清理的用户名
-     * @return 删掉了多少条
-     */
-    public int cleanupEmptySessions(String username) {
-        Query findEmpty = Query.query(
-                Criteria.where("userName").is(username)
-                        .and("messageCount").is(0)
-        );
-        List<ChatSession> emptySessions = mongoTemplate.find(findEmpty, ChatSession.class, COLLECTION);
-
-        if (emptySessions.isEmpty()) {
-            return 0;
-        }
-
-        int deleted = 0;
-        for (ChatSession session : emptySessions) {
-            if (delete(session.getId())) {
-                deleted++;
-            }
-        }
-        return deleted;
-    }
 
     // ====================================================================
     // 工具方法

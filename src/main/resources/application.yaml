@@ -22,10 +22,10 @@ langchain4j:
 
 
     open-ai:
-     streaming-chat-model:
-      base-url: https://api.deepseek.com/v1
-      api-key: ""
-      model-name: deepseek-v4-flash
+#     streaming-chat-model:
+#      base-url: https://api.deepseek.com/v1
+#      api-key: ""
+#      model-name: deepseek-v4-flash
 
      chat-model:
       base-url: https://api.deepseek.com/v1
