@@ -275,6 +275,13 @@ public class ChatSessionService {
     private String truncate(String s, int maxLen) {
         if (s == null) return "";
         if (s.length() <= maxLen) return s;
-        return s.substring(0, maxLen) + "...";
+        
+        // 防止截断刚好把 Emoji（占2个char的 Surrogate Pair）从中间劈开，导致非法 UTF-8 字符报错
+        int endIndex = maxLen;
+        if (Character.isHighSurrogate(s.charAt(endIndex - 1))) {
+            endIndex--; // 如果最后一个字符是高位代理区字符，少截取一位，保证截断点干净
+        }
+        
+        return s.substring(0, endIndex) + "...";
     }
 }

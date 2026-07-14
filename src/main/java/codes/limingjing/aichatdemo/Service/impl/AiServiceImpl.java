@@ -1,56 +1,46 @@
-package codes.limingjing.aichatdemo.Controller;
+package codes.limingjing.aichatdemo.Service.impl;
+
 
 import codes.limingjing.aichatdemo.Common.BaseContext;
-import codes.limingjing.aichatdemo.Pojo.ChatSession;
 import codes.limingjing.aichatdemo.Pojo.AgentSoul;
+import codes.limingjing.aichatdemo.Pojo.ChatSession;
 import codes.limingjing.aichatdemo.Pojo.UserProfile;
-import codes.limingjing.aichatdemo.Service.*;
+import codes.limingjing.aichatdemo.Service.AiService;
+import codes.limingjing.aichatdemo.Service.ChatSessionService;
+import codes.limingjing.aichatdemo.Service.ProfileSummarizer;
+import codes.limingjing.aichatdemo.Service.SeparateChatAssistant;
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
-import dev.langchain4j.service.Result;
 import dev.langchain4j.service.TokenStream;
-import dev.langchain4j.service.tool.ToolExecution;
+
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.http.MediaType;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.util.List;
+import java.util.concurrent.Executor;
 
+import static java.util.Collections.singletonMap;
+import static java.util.concurrent.CompletableFuture.runAsync;
 
-@RestController
+@Service
 @Slf4j
-public class Controller {
+public class AiServiceImpl implements AiService {
 
-
-//    private ChatLanguageModel chatLanguageModel;
-//
-//    public Controller(ChatLanguageModel chatLanguageModel) {
-//        this.chatLanguageModel = chatLanguageModel;
-//    }
-    @Autowired
-    private aiFunctionService aiFunctionService;
 
     @Autowired
-    private MemoryChatAssistant memoryChatAssistant;
+    ChatSessionService chatSessionService;
+
+    @Autowired
+    private MongoTemplate mongoTemplate;
 
     @Autowired
     private SeparateChatAssistant separateChatAssistant;
-
-    @Autowired
-    private StreamingAssistant streamingAssistant;
-
-
-
-    @Autowired
-    private ProfileSummarizer profileSummarizer;
-
-    @Autowired
-    private org.springframework.data.mongodb.core.MongoTemplate mongoTemplate;
 
     @Autowired
     private EmbeddingModel embeddingModel;
@@ -59,63 +49,15 @@ public class Controller {
     @Qualifier("memoryStore")
     private EmbeddingStore<TextSegment> embeddingStore;
 
-    /**
-     * 会话元数据服务。
-     * 流式对话完成时调用 touch() 更新 updateTime/messageCount/preview，
-     * 首条消息时调用 autoTitleFromFirstMessage() 自动起标题。
-     */
     @Autowired
-    private ChatSessionService chatSessionService;
+    @Qualifier("aiProfileExecutor")
+    private Executor aiProfileExecutor;
 
+    @Autowired
+    private ProfileSummarizer profileSummarizer;
 
-    /**
-     * 简单单次调用LLM api
-     * @param message
-     * @return
-     */
-    @RequestMapping("/sendMessage")
-    public String sendMessage(@RequestParam(value = "message",defaultValue = "hello") String message){
-        Result<String> chat = aiFunctionService.chat(message);
-        String content = chat.content();
-        log.info("Ai最终回复：{}", content);
-        List<ToolExecution> toolExecutions = chat.toolExecutions();
-        for (ToolExecution toolExecution : toolExecutions) {
-            log.info("工具名称：{}", toolExecution.request().name());
-            log.info("工具参数：{}", toolExecution.request().arguments());
-
-        }
-        return content;
-    }
-
-    /**
-     * 连续对话（有记忆）
-     * @param message
-     * @return
-     */
-    @RequestMapping("/conversion")
-    public String conversion(@RequestParam(value = "message",defaultValue = "hello") String message){
-        return memoryChatAssistant.chat(message);
-    }
-
-    /**
-     * 流式对话端点（多会话版本）。
-     *
-     * 改动：
-     *   1. @PostMapping + produces=text/event-stream;charset=UTF-8
-     *      之前是 @RequestMapping（默认 GET），现在改 POST。
-     *      charset=UTF-8 显式声明，中文 token 不会乱码。
-     *   2. sessionId 来源：前端从 SessionController 拿到稳定的 sessionId，
-     *      后端不再生成。记忆才能跨请求保留。
-     *   3. 流完成时调用 chatSessionService.touch() 更新 updateTime/messageCount/preview。
-     *   4. 首条消息（messageCount==0）调用 autoTitleFromFirstMessage() 自动起标题。
-     *
-     * sessionId === memoryId：底层 MongoChatMemoryStore 用 _id 当主键，
-     * 所以 sessionId 同时就是 LangChain4j 的 @MemoryId，三者完全等价。
-     */
-    @PostMapping(value = "/seq", produces = MediaType.TEXT_EVENT_STREAM_VALUE + ";charset=UTF-8")
-    public SseEmitter chat(@RequestParam("sessionId") String sessionId,
-                           @RequestParam("userMessage") String userMessage){
-
+    @Override
+    public SseEmitter aiChat(String sessionId, String userMessage) {
         // 设置 5 分钟超时，避免长连接泄露
         SseEmitter emitter = new SseEmitter(300_000L);
         emitter.onTimeout(emitter::complete);
@@ -166,7 +108,7 @@ public class Controller {
                     try {
                         // 用 JSON 对象包装 token，避免直接发 String 时 \n 破坏 SSE 结构
                         // 且自动使用 UTF-8 编码，防止中文乱码。
-                        emitter.send(java.util.Collections.singletonMap("text", token), org.springframework.http.MediaType.APPLICATION_JSON);
+                        emitter.send(singletonMap("text", token), MediaType.APPLICATION_JSON);
                     } catch (Exception e) {
                         emitter.completeWithError(e);
                     }
@@ -194,25 +136,27 @@ public class Controller {
                     embeddingStore.add(embedding,segment);
 
                     // 【新增第三层记忆】异步更新用户画像（不阻塞 SSE 响应）
-                    java.util.concurrent.CompletableFuture.runAsync(() -> {
+                    runAsync(() -> {
                         try {
                             String username = currentUsername;
                             // 1. 从数据库取当前用户的旧画像
                             codes.limingjing.aichatdemo.Pojo.UserProfile userProfile = mongoTemplate.findById(username, codes.limingjing.aichatdemo.Pojo.UserProfile.class);
                             String oldProfile = (userProfile != null && userProfile.getSummary() != null) ? userProfile.getSummary() : "暂无";
-                            
+
                             // 2. 调用大模型总结新画像
                             String newSummary = profileSummarizer.summarize(oldProfile, conversationSnippet);
-                            
+
+                            log.info("新画像:{}", newSummary);
+
                             // 3. 写回数据库（upsert）
                             codes.limingjing.aichatdemo.Pojo.UserProfile updated = new codes.limingjing.aichatdemo.Pojo.UserProfile(username, newSummary, new java.util.Date());
                             mongoTemplate.save(updated);
-                            
+
                             log.info("用户画像已异步更新：{}", username);
                         } catch (Exception e) {
                             log.warn("画像更新失败（不影响主流程）", e);
                         }
-                    });
+                    },aiProfileExecutor);
 
                     emitter.complete();
                 })
@@ -220,37 +164,7 @@ public class Controller {
                 .start();
         log.info("SseEmitter initialized: {}", emitter);
 
-        return emitter;
-    }
-
-    @GetMapping(value = "/stream", produces = "text/event-stream;charset=UTF-8")
-    public SseEmitter streamChat(@RequestParam(value = "message",defaultValue = "请创作一首诗句") String message) {
-
-        SseEmitter emitter = new SseEmitter(300_000L);
-        emitter.onTimeout(emitter::complete);
-
-        TokenStream tokenStream = streamingAssistant.chat(message);
-
-        tokenStream.onPartialResponse(token -> {
-            try {
-                emitter.send(java.util.Collections.singletonMap("text", token), org.springframework.http.MediaType.APPLICATION_JSON);
-            }catch (Exception e){
-                emitter.completeWithError(e);}
-            })
-                .onCompleteResponse(response -> {
-                    log.info("/stream 流处理完成");
-                    emitter.complete();
-                })
-                .onError(emitter::completeWithError)
-                .start();
-        log.info("SseEmitter initialized for /stream: {}", emitter);
-
-        return emitter;
+        return  emitter;
 
     }
-
-
-
-
-
 }

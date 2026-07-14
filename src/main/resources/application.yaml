@@ -32,17 +32,13 @@ langchain4j:
       api-key: ""
       model-name: deepseek-v4-flash
 
-
-      log-requests: true
+      log-requests: false
       log-responses: true
-
-
-
 
 logging:
   level:
     root: info
-    dev.langchain4j: debug
+    dev.langchain4j: info
 
 tavily:
  api-key: ""

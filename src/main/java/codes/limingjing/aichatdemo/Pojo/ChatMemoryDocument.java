@@ -50,30 +50,36 @@ public class ChatMemoryDocument {
     private String memoryId;
 
     /**
+     * 新版 JSON 存储字段，替代手动解析的 messages 列表
+     * 完美支持 ToolCall、图片得多模态复杂消息。
+     */
+    private String messagesJson;
+
+    /**
      * 这个对话下的所有消息，按时间顺序排列。
      * 每条消息用 ChatMessageDocument 表示（role + content）。
+     * (兼容老数据)
      */
     private List<ChatMessageDocument> messages = new ArrayList<>();
 
     /**
-     * 把 MongoDB 里存的 List<ChatMessageDocument>
+     * 把 MongoDB 里存的数据
      * 还原成 LangChain4j 需要的 List<ChatMessage>。
-     *
-     * 反向过程：根据 role 字符串判断消息类型，
-     * 分别还原成 UserMessage / AiMessage / SystemMessage。
      *
      * @return 还原后的 LangChain4j 消息列表（如果 messages 是 null，返回空列表）
      */
     public List<ChatMessage> toChatMessages() {
+        // 优先使用新版的 JSON 解析（完美支持 ToolCall）
+        if (messagesJson != null && !messagesJson.isEmpty()) {
+            return dev.langchain4j.data.message.ChatMessageDeserializer.messagesFromJson(messagesJson);
+        }
+
+        // 兜底兼容老版本手动解析逻辑
         List<ChatMessage> result = new ArrayList<>();
         if (messages == null) {
             return result;
         }
         for (ChatMessageDocument doc : messages) {
-            // 防御性：跳过 content 为 null 或空的消息。
-            // 历史原因：早期测试或某些边界情况可能写入了 null content。
-            // LangChain4j 的 AiMessage 构造器不允许 null text，遇到会抛异常导致整段历史读不出来。
-            // 空消息本来对对话上下文也没意义，直接丢。
             if (doc.getContent() == null || doc.getContent().isEmpty()) {
                 continue;
             }

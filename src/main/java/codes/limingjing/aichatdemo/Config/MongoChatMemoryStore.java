@@ -84,16 +84,13 @@ public class MongoChatMemoryStore implements ChatMemoryStore {
         // 同样用 _id 作为查询条件
         Query query = Query.query(Criteria.where("_id").is(memoryId.toString()));
 
-        // 把 LangChain4j 的消息列表转换成 MongoDB 文档列表
-        List<ChatMessageDocument> messageDocs = new ArrayList<>();
-        for (ChatMessage msg : messages) {
-            messageDocs.add(ChatMessageDocument.from(msg));
-        }
+        // 把 LangChain4j 的消息列表转换成标准 JSON，完美保留 ToolCall 等复杂结构
+        String messagesJson = dev.langchain4j.data.message.ChatMessageSerializer.messagesToJson(messages);
 
-        // 构造更新：设置 _id 字段 + messages 数组字段
+        // 构造更新：设置 _id 字段 + messagesJson 字段
         Update update = new Update()
                 .set("_id", memoryId.toString())
-                .set("messages", messageDocs);
+                .set("messagesJson", messagesJson);
 
         // upsert = 不存在就插入，存在就更新
         mongoTemplate.upsert(query, update, ChatMemoryDocument.class, COLLECTION);
