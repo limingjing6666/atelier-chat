@@ -4,29 +4,31 @@ package codes.limingjing.aichatdemo.Service.impl;
 import codes.limingjing.aichatdemo.Common.BaseContext;
 import codes.limingjing.aichatdemo.Pojo.AgentSoul;
 import codes.limingjing.aichatdemo.Pojo.ChatSession;
+import codes.limingjing.aichatdemo.Pojo.Memo;
 import codes.limingjing.aichatdemo.Pojo.UserProfile;
 import codes.limingjing.aichatdemo.Service.AiService;
 import codes.limingjing.aichatdemo.Service.ChatSessionService;
 import codes.limingjing.aichatdemo.Service.ProfileSummarizer;
 import codes.limingjing.aichatdemo.Service.SeparateChatAssistant;
-import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.service.TokenStream;
-
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.util.List;
 import java.util.concurrent.Executor;
+import java.util.stream.Collectors;
 
 import static java.util.Collections.singletonMap;
-import static java.util.concurrent.CompletableFuture.runAsync;
 
 @Service
 @Slf4j
@@ -88,7 +90,7 @@ public class AiServiceImpl implements AiService {
         // 累积 token，用于流结束后写 preview 字段
         StringBuilder fullReply = new StringBuilder();
 
-        // 构建动态系统提示词（Agent Soul + User Profile）
+        // 构建动态系统提示词（Agent Soul + User Profile + Memos）
         String soulContent = "你是一个中立且专业的AI助手。"; // 默认 Soul
         if (session.getSoulId() != null && !session.getSoulId().isBlank()) {
             AgentSoul agentSoul = mongoTemplate.findById(session.getSoulId(), AgentSoul.class);
@@ -97,9 +99,26 @@ public class AiServiceImpl implements AiService {
             }
         }
 
+        // 加载 USER.md (画像)
         UserProfile profile = mongoTemplate.findById(currentUsername, UserProfile.class);
-        String profileText = (profile != null && profile.getSummary() != null) ? profile.getSummary() : "暂无用户画像信息";
-        String systemMessage = soulContent + "\n\n# 以下是当前用户的档案（作为背景参考）：\n" + profileText;
+        String profileText = (profile != null && profile.getSummary() != null && !profile.getSummary().isBlank()) 
+                ? profile.getSummary() : "暂无用户画像信息";
+
+        // 加载 MEMORY.md (环境备忘录)
+        List<Memo> memos = mongoTemplate.find(new Query(Criteria.where("userName").is(currentUsername)), Memo.class);
+        String memoryText = memos.isEmpty() ? "暂无环境备忘录" : memos.stream().map(m -> "- " + m.getFact()).collect(Collectors.joining("\n"));
+
+        String systemMessage = soulContent + "\n\n"
+                + "【你的最高优先级任务】\n"
+                + "你是一个主动的观察者。在与用户聊天的过程中，只要用户无意中透露了关于他自己的事实（如姓名、偏好、习惯、开发语言等），或者透露了当前项目环境的事实，你必须立刻主动调用 `memory` 工具将这些事实存档，绝对不能等用户要求你去记！\n"
+                + "例如：用户说“我最讨厌写前端CSS了，太折磨人。”\n"
+                + "（你此时必须在回复前，主动调用 memory 工具，target=\"user\", action=\"add\", content=\"讨厌编写前端CSS\"）\n\n"
+                + "--- 当前已存在的用户画像 (USER) ---\n"
+                + profileText + "\n\n"
+                + "--- 当前已存在的环境记忆 (MEMORY) ---\n"
+                + memoryText + "\n"
+                + "-----------------------------------\n"
+                + "注意：你的记忆总容量有限，如果收到字数超限的错误，请主动使用 replace 动作进行替换精简。";
 
         TokenStream tokenStream = separateChatAssistant.chat(sessionId, systemMessage, userMessage);
 
@@ -128,35 +147,9 @@ public class AiServiceImpl implements AiService {
                     if (isFirstMessage) {
                         chatSessionService.autoTitleFromFirstMessage(sessionId, userMessage);
                     }
-                    //新增：把这轮对话存入向量库，实现长期语义记忆
-                    //格式：把用户问题和ai回复拼在一起，形成一段完整的对话摘要
-                    String conversationSnippet = "用户问："+ userMessage +"\nAI回答："+fullReply.toString();
-                    TextSegment segment = TextSegment.from(conversationSnippet);
-                    Embedding embedding = embeddingModel.embed(segment).content();
-                    embeddingStore.add(embedding,segment);
+                    // 原本写入向量库的代码已被移除，改用基于 MongoDB 的主动历史检索 (searchChatHistory 工具)
 
-                    // 【新增第三层记忆】异步更新用户画像（不阻塞 SSE 响应）
-                    runAsync(() -> {
-                        try {
-                            String username = currentUsername;
-                            // 1. 从数据库取当前用户的旧画像
-                            codes.limingjing.aichatdemo.Pojo.UserProfile userProfile = mongoTemplate.findById(username, codes.limingjing.aichatdemo.Pojo.UserProfile.class);
-                            String oldProfile = (userProfile != null && userProfile.getSummary() != null) ? userProfile.getSummary() : "暂无";
-
-                            // 2. 调用大模型总结新画像
-                            String newSummary = profileSummarizer.summarize(oldProfile, conversationSnippet);
-
-                            log.info("新画像:{}", newSummary);
-
-                            // 3. 写回数据库（upsert）
-                            codes.limingjing.aichatdemo.Pojo.UserProfile updated = new codes.limingjing.aichatdemo.Pojo.UserProfile(username, newSummary, new java.util.Date());
-                            mongoTemplate.save(updated);
-
-                            log.info("用户画像已异步更新：{}", username);
-                        } catch (Exception e) {
-                            log.warn("画像更新失败（不影响主流程）", e);
-                        }
-                    },aiProfileExecutor);
+                    // 原本的第三层记忆（异步更新用户画像）已被移除，改用 Tool Calling 主动记录机制。
 
                     emitter.complete();
                 })

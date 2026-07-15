@@ -1,7 +1,7 @@
 package codes.limingjing.aichatdemo.Service;
 
+import codes.limingjing.aichatdemo.Common.BaseContext;
 import dev.langchain4j.data.document.Document;
-import dev.langchain4j.data.document.loader.FileSystemDocumentLoader;
 import dev.langchain4j.data.document.parser.TextDocumentParser;
 import dev.langchain4j.data.document.splitter.DocumentByLineSplitter;
 import dev.langchain4j.data.segment.TextSegment;
@@ -12,6 +12,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -25,29 +30,27 @@ public class RagImportService {
     private  EmbeddingStore<TextSegment> embeddingStore;
 
 
+    public void importDocs(MultipartFile file) throws IOException {
 
-//    @PostConstruct
-//    public void init(){
-//
-//        importDocs();
-//
-//    }
+        String currentUserName = currentUsernameOrThrow();
 
 
+        //将上传的临时文件转换成输入流
+        InputStream inputStream = file.getInputStream();
 
-    public void importDocs() {
+        //通过langchain4j提供的文档解析器解析
+        Document document = new TextDocumentParser().parse(inputStream);
 
+        //给document设置meta数据标签
 
-        Document document =
-                FileSystemDocumentLoader.loadDocument(
-                        "src/main/resources/java.txt",new TextDocumentParser()
-                );
-
+        document.metadata().put("userName", currentUserName);
+        document.metadata().put("fileName", file.getOriginalFilename());
+        document.metadata().put("uploadTime", LocalDateTime.now().toString());
 
 
         EmbeddingStoreIngestor ingestor =
                 EmbeddingStoreIngestor.builder()
-                        .documentSplitter(new DocumentByLineSplitter(50,0))
+                        .documentSplitter(new DocumentByLineSplitter(200,50))
 
                         .embeddingModel(embeddingModel)
 
@@ -55,13 +58,17 @@ public class RagImportService {
 
                         .build();
 
-
-
         ingestor.ingest(document);
 
+    }
 
-        System.out.println("知识库导入完成");
 
+    private String currentUsernameOrThrow() {
+        String username = BaseContext.getCurrentUserName();
+        if (username == null || username.isBlank()) {
+            throw new IllegalStateException("未登录或会话已失效");
+        }
+        return username;
     }
 
 }

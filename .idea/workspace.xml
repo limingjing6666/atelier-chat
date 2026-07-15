@@ -7,18 +7,15 @@
     <option name="selectedModelId" value="auto" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="55643b46-e59f-4599-9388-68029bac25ed" name="Changes" comment="fix：修复一些小问题">
-      <change afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Controller/AiController.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Service/AiService.java" afterDir="false" />
-      <change afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Service/impl/AiServiceImpl.java" afterDir="false" />
+    <list default="true" id="55643b46-e59f-4599-9388-68029bac25ed" name="Changes" comment="fix:修复了一些小问题">
+      <change afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Controller/RagController.java" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/components/layout/Sidebar.vue" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/components/layout/Sidebar.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/frontend/src/router/index.js" beforeDir="false" afterPath="$PROJECT_DIR$/frontend/src/router/index.js" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Config/AiConfig.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Config/AiConfig.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Config/MongoChatMemoryStore.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Config/MongoChatMemoryStore.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Controller/Controller.java" beforeDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Pojo/ChatMemoryDocument.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Pojo/ChatMemoryDocument.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Service/ChatSessionService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Service/ChatSessionService.java" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/main/resources/application.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/resources/application.yaml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/target/classes/application.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/target/classes/application.yaml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/FunctionCall/Tools.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/FunctionCall/Tools.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Service/RagImportService.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Service/RagImportService.java" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Service/impl/AiServiceImpl.java" beforeDir="false" afterPath="$PROJECT_DIR$/src/main/java/codes/limingjing/aichatdemo/Service/impl/AiServiceImpl.java" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -55,7 +52,7 @@
     </option>
   </component>
   <component name="ProblemsViewState">
-    <option name="selectedTabId" value="ProjectErrors" />
+    <option name="selectedTabId" value="CurrentFile" />
   </component>
   <component name="ProjectColorInfo">{
   &quot;associatedIndex&quot;: 0,
@@ -93,6 +90,7 @@
     "RequestMappingsPanelWidth1": "75",
     "RunOnceActivity.ShowReadmeOnStart": "true",
     "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
+    "RunOnceActivity.git.unshallow": "true",
     "RunOnceActivity.typescript.service.memoryLimit.init": "true",
     "SHARE_PROJECT_CONFIGURATION_FILES": "true",
     "Spring Boot.AiChatDemoApplication.executor": "Run",
@@ -166,6 +164,22 @@
         <option name="Make" enabled="true" />
       </method>
     </configuration>
+    <configuration name="dev" type="js.build_tools.npm" nameIsGenerated="true">
+      <package-json value="$PROJECT_DIR$/frontend/package.json" />
+      <command value="run" />
+      <scripts>
+        <script value="dev" />
+      </scripts>
+      <node-interpreter value="project" />
+      <envs />
+      <method v="2" />
+    </configuration>
+    <list>
+      <item itemvalue="JUnit.aiChat.sendMessage" />
+      <item itemvalue="JUnit.aiChatTest" />
+      <item itemvalue="npm.dev" />
+      <item itemvalue="Spring Boot.AiChatDemoApplication" />
+    </list>
     <recent_temporary>
       <list>
         <item itemvalue="JUnit.aiChatTest" />
@@ -190,7 +204,8 @@
       <updated>1783410721805</updated>
       <workItem from="1783410725155" duration="20516000" />
       <workItem from="1783585137869" duration="114918000" />
-      <workItem from="1783949750867" duration="19317000" />
+      <workItem from="1783949750867" duration="23845000" />
+      <workItem from="1784081972037" duration="5961000" />
     </task>
     <task id="LOCAL-00001" summary="项目初始化">
       <option name="closed" value="true" />
@@ -264,7 +279,15 @@
       <option name="project" value="LOCAL" />
       <updated>1784005675765</updated>
     </task>
-    <option name="localTasksCounter" value="10" />
+    <task id="LOCAL-00010" summary="fix:修复了一些小问题">
+      <option name="closed" value="true" />
+      <created>1784016778084</created>
+      <option name="number" value="00010" />
+      <option name="presentableId" value="LOCAL-00010" />
+      <option name="project" value="LOCAL" />
+      <updated>1784016778084</updated>
+    </task>
+    <option name="localTasksCounter" value="11" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -285,6 +308,7 @@
     <MESSAGE value="项目初始化" />
     <MESSAGE value="feat：添加拦截器" />
     <MESSAGE value="fix：修复一些小问题" />
-    <option name="LAST_COMMIT_MESSAGE" value="fix：修复一些小问题" />
+    <MESSAGE value="fix:修复了一些小问题" />
+    <option name="LAST_COMMIT_MESSAGE" value="fix:修复了一些小问题" />
   </component>
 </project>

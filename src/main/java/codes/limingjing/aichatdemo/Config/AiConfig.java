@@ -12,11 +12,13 @@ import dev.langchain4j.store.embedding.chroma.ChromaEmbeddingStore;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 import java.util.concurrent.Executor;
 
 @Configuration
+@EnableAsync
 public class AiConfig {
 
 
@@ -80,6 +82,16 @@ public class AiConfig {
         executor.setMaxPoolSize(50);  // 最大线程数，高峰期可以扩容
         executor.setQueueCapacity(100); // 队列容量
         executor.setThreadNamePrefix("AI-Profile-");
+        executor.initialize();
+        return executor;
+    }
+    @Bean(name = "docProcessingExecutor")
+    public Executor docProcessingExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(3);
+        executor.setMaxPoolSize(10);
+        executor.setQueueCapacity(50);
+        executor.setThreadNamePrefix("Doc-Process-");
         executor.initialize();
         return executor;
     }

@@ -23,9 +23,14 @@ const routes = [
     name: 'register',
     component: () => import('@/views/RegisterView.vue'),
     meta: { title: '注册 - Atelier', guestOnly: true }
+  },
+  {
+    path: '/knowledge',
+    name: 'knowledge',
+    component: () => import('@/views/KnowledgeView.vue'),
+    meta: { title: '知识库管理 - Atelier', requiresAuth: true }
   }
   // Future routes land here:
-  // { path: '/knowledge', name: 'knowledge', component: () => import('@/views/KnowledgeView.vue'), meta: { requiresAuth: true } },
   // { path: '/agents',    name: 'agents',    component: () => import('@/views/AgentsView.vue'),    meta: { requiresAuth: true } },
   // { path: '/settings',  name: 'settings',  component: () => import('@/views/SettingsView.vue'),  meta: { requiresAuth: true } },
 ];

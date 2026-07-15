@@ -1,14 +1,25 @@
 package codes.limingjing.aichatdemo.FunctionCall;
 
 import codes.limingjing.aichatdemo.Common.commonUtil;
+import codes.limingjing.aichatdemo.Pojo.ChatMemoryDocument;
 import codes.limingjing.aichatdemo.Pojo.ChatSession;
+import codes.limingjing.aichatdemo.Pojo.KnowledgeChunk;
 import codes.limingjing.aichatdemo.Pojo.Memo;
+import codes.limingjing.aichatdemo.Pojo.UserProfile;
 import codes.limingjing.aichatdemo.Service.ChatSessionService;
+import dev.langchain4j.data.embedding.Embedding;
+import dev.langchain4j.data.segment.TextSegment;
+import dev.langchain4j.model.embedding.EmbeddingModel;
+import dev.langchain4j.store.embedding.EmbeddingSearchRequest;
+import dev.langchain4j.store.embedding.EmbeddingSearchResult;
+import dev.langchain4j.store.embedding.EmbeddingStore;
+import dev.langchain4j.store.embedding.filter.MetadataFilterBuilder;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.agent.tool.ToolMemoryId;
+import dev.langchain4j.data.message.ChatMessage;
 import jakarta.mail.*;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
@@ -31,6 +42,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 
 @Slf4j
@@ -60,6 +72,13 @@ public class Tools {
 
     @Autowired
     private ChatSessionService  chatSessionService;
+
+    @Autowired
+    private EmbeddingModel embeddingModel;
+
+    @Autowired
+    @org.springframework.beans.factory.annotation.Qualifier("knowledgeStore")
+    private EmbeddingStore<TextSegment> knowledgeStore;
 
     @Tool(name = "multiply", value = "用于乘法计算的工具（注意此方法的方法的返回值是int类型，注意防止计算结果溢出，如果计算数值过大，可以放弃此工具，返回提示：结果过大无法计算的提示）")
     public int multiply(int a, int b) {
@@ -163,59 +182,211 @@ public class Tools {
     }
 
     /**
-     * 1. 记笔记工具
-     * 当大模型觉得用户说的话很重要（比如用户的个人信息、喜好、约定等），
-     * 大模型会自动调用这个工具，把事实写进 MongoDB。
+     * 记忆管理工具（Hermes 范式）
+     * 统一处理 add, replace, remove 操作，带有字符上限检测，强制AI自己做合并压缩。
      */
-    @Tool("把用户的关键事实、个人信息或喜好保存到长期记忆（备忘录）中")
-    public String saveMemory(@ToolMemoryId String sessionId,
-                             @P("提取出需要记住的、精炼的核心事实。例如：'用户的妻子叫小红'") String fact) {
-        //通过会话id获取用户信息
+    @Tool("管理长期记忆。当你听到用户透露新的个人喜好、项目背景或要求你记住某事时，必须主动调用此工具保存。如果超过字数上限，会返回错误，你需要用 replace 去精简记忆。")
+    public String memory(@ToolMemoryId String sessionId,
+                         @P("操作类型：'add'(新增), 'replace'(替换), 'remove'(删除)") String action,
+                         @P("保存目标：'user'(用户个人档案/画像) 或 'memory'(项目/环境背景备忘录)") String target,
+                         @P("要保存或更新的具体内容，必须精炼") String content,
+                         @P("仅在 replace 或 remove 时需要提供，必须是旧内容中的一段能唯一匹配的子串") String oldText) {
+
         ChatSession session = chatSessionService.getById(sessionId);
         String username = session.getUserName();
 
+        if ("user".equalsIgnoreCase(target)) {
+            // 操作 UserProfile
+            UserProfile profile = mongoTemplate.findById(username, UserProfile.class);
+            if (profile == null) {
+                profile = new UserProfile(username, "", new Date());
+            }
+            String summary = profile.getSummary() != null ? profile.getSummary() : "";
 
-        Memo memo = new Memo();
-        memo.setUserName(username);
-        memo.setFact(fact);
-        memo.setCreateTime(new Date());
+            if ("add".equalsIgnoreCase(action)) {
+                String newSummary = summary + (summary.isEmpty() ? "" : "§") + content;
+                if (newSummary.length() > 500) {
+                    return "错误：当前 user 档案超过 500 字符限制 (当前 " + newSummary.length() + "/500)。请使用 'replace' 操作精简、合并当前信息。当前内容: " + summary;
+                }
+                profile.setSummary(newSummary);
+                profile.setUpdateTime(new Date());
+                mongoTemplate.save(profile);
+                return "用户画像 (user) 新增成功。";
+            } else if ("replace".equalsIgnoreCase(action) || "remove".equalsIgnoreCase(action)) {
+                if (oldText == null || oldText.isBlank() || !summary.contains(oldText)) {
+                    return "错误：旧文本 (oldText) 未在记忆中找到。当前内容: " + summary;
+                }
+                // 这里用简单的子串替换
+                String newSummary;
+                if ("replace".equalsIgnoreCase(action)) {
+                    newSummary = summary.replace(oldText, content);
+                } else {
+                    newSummary = summary.replace(oldText, "");
+                }
+                // 清理可能遗留的冗余分隔符
+                newSummary = newSummary.replace("§§", "§").replaceAll("^§|§$", "");
 
-        mongoTemplate.save(memo);
+                if (newSummary.length() > 500) {
+                    return "错误：替换后仍然超过 500 字符限制 (当前 " + newSummary.length() + "/500)。请进一步压缩。当前内容: " + summary;
+                }
+                profile.setSummary(newSummary);
+                profile.setUpdateTime(new Date());
+                mongoTemplate.save(profile);
+                return "用户画像 (user) " + action + " 成功。";
+            } else {
+                return "未知操作类型 action: " + action;
+            }
 
-        return "记忆已成功保存至长期备忘录";
+        } else if ("memory".equalsIgnoreCase(target)) {
+            // 操作 Memo
+            if ("add".equalsIgnoreCase(action)) {
+                // 检查总字数是否超限
+                List<Memo> memos = mongoTemplate.find(new Query(Criteria.where("userName").is(username)), Memo.class);
+                int totalLen = memos.stream().mapToInt(m -> m.getFact().length()).sum() + content.length();
+                if (totalLen > 1000) {
+                    return "错误：当前 memory 超过 1000 字符限制 (当前 " + totalLen + "/1000)。请使用 'remove' 或 'replace' 精简条目。";
+                }
+                Memo memo = new Memo();
+                memo.setUserName(username);
+                memo.setFact(content);
+                memo.setCreateTime(new Date());
+                mongoTemplate.save(memo);
+                return "环境备忘录 (memory) 新增成功。";
+            } else if ("replace".equalsIgnoreCase(action) || "remove".equalsIgnoreCase(action)) {
+                if (oldText == null || oldText.isBlank()) {
+                    return "错误：需要提供 oldText 参数以匹配要修改的记录。";
+                }
+                // 查找匹配的记录
+                List<Memo> memos = mongoTemplate.find(new Query(Criteria.where("userName").is(username).and("fact").regex(oldText, "i")), Memo.class);
+                if (memos.isEmpty()) {
+                    return "错误：未找到匹配 oldText '" + oldText + "' 的备忘录条目。";
+                }
+                if (memos.size() > 1) {
+                    return "错误：匹配到多条记录，oldText 不够唯一，请提供更具体的子串。";
+                }
+                Memo targetMemo = memos.get(0);
+                if ("remove".equalsIgnoreCase(action)) {
+                    mongoTemplate.remove(targetMemo);
+                    return "环境备忘录 (memory) 删除成功。";
+                } else { // replace
+                    targetMemo.setFact(targetMemo.getFact().replace(oldText, content));
+                    targetMemo.setCreateTime(new Date());
+                    mongoTemplate.save(targetMemo);
+                    return "环境备忘录 (memory) 替换成功。";
+                }
+            } else {
+                return "未知操作类型 action: " + action;
+            }
+        }
+        return "未知的 target，必须是 'user' 或 'memory'";
     }
 
+    /**
+     * 跨会话历史记录搜索工具
+     * 替代低效且容易数据串线的自动向量库，改为 AI 主动调用的正则搜索。
+     */
+    @Tool("跨会话历史记录搜索。当用户询问你们过去聊过什么，或者你需要回忆之前的聊天细节时，调用此工具搜索 MongoDB 中的历史记录。")
+    public String searchChatHistory(
+            @ToolMemoryId String sessionId,
+            @P("搜索关键词，需精炼以提高命中率") String keyword) {
+
+        ChatSession currentSession = chatSessionService.getById(sessionId);
+        String username = currentSession.getUserName();
+
+        // 1. 查出该用户的所有会话 ID
+        List<ChatSession> sessions = mongoTemplate.find(new Query(Criteria.where("userName").is(username)), ChatSession.class);
+        List<String> sessionIds = sessions.stream().map(ChatSession::getId).collect(Collectors.toList());
+
+        if (sessionIds.isEmpty()) return "没有历史记录。";
+
+        // 2. 在 ChatMemoryDocument 中搜索
+        Query query = new Query();
+        query.addCriteria(Criteria.where("_id").in(sessionIds).and("messagesJson").regex(keyword, "i"));
+        query.limit(5);
+
+        List<ChatMemoryDocument> memoryDocs = mongoTemplate.find(query, ChatMemoryDocument.class);
+
+        if (memoryDocs.isEmpty()) {
+            return "没有找到包含该关键词的历史对话记录。";
+        }
+        
+        StringBuilder sb = new StringBuilder("找到了以下历史对话记录片段：\n");
+        for (ChatMemoryDocument doc : memoryDocs) {
+            for (ChatMessage msg : doc.toChatMessages()) {
+                String text = msg.toString();
+                
+                if (text.toLowerCase().contains(keyword.toLowerCase())) {
+                    sb.append("[").append(msg.type()).append("]: ").append(text).append("\n");
+                }
+            }
+        }
+        
+        if (sb.toString().equals("找到了以下历史对话记录片段：\n")) {
+            return "在检索到的会话中没有匹配到具体的文本内容。";
+        }
+        return sb.toString();
+    }
 
     /**
-     * 2. 查笔记工具
-     * 当大模型回答问题前，如果发现需要提取之前记住的信息，
-     * 它会自动调用这个工具，去 MongoDB 里进行正则模糊搜索。
+     * 知识库检索工具（父子索引架构）。
+     * 用子块做语义检索 → 通过 parentId 回溯父块 → 返回完整上下文给大模型。
      */
-    @Tool("从长期记忆（备忘录）中搜索之前保存过的用户个人信息或事实")
-    public String searchMemory(@ToolMemoryId String sessionId,
-                               @P("要搜索的核心关键词") String keyword) {
+    @Tool("从用户的知识库中检索信息。当用户提出与他上传的文档、资料相关的问题时，调用此工具进行语义检索。")
+    public String searchKnowledgeBase(
+            @ToolMemoryId String sessionId,
+            @P("与问题相关的核心语义查询，用自然语言描述") String query) {
 
-        //通过会话id获取用户信息
         ChatSession session = chatSessionService.getById(sessionId);
         String username = session.getUserName();
 
+        try {
+            // 1. 将查询文本做 Embedding
+            Embedding queryEmbedding = embeddingModel.embed(query).content();
 
-        Query query = new Query();
-        // 搜索属于该用户，并且事实内容中包含这个 keyword 的记录（忽略大小写）
-        query.addCriteria(Criteria.where("userName").is(username)
-                .and("fact").regex(keyword, "i"));
+            // 2. 在 ChromaDB 中语义检索，带 userName 过滤
+            EmbeddingSearchRequest searchRequest = EmbeddingSearchRequest.builder()
+                    .queryEmbedding(queryEmbedding)
+                    .maxResults(5)
+                    .minScore(0.3)
+                    .filter(MetadataFilterBuilder.metadataKey("userName").isEqualTo(username))
+                    .build();
 
-        List<Memo> memos = mongoTemplate.find(query, Memo.class);
+            EmbeddingSearchResult<TextSegment> results = knowledgeStore.search(searchRequest);
 
-        if (memos.isEmpty()) {
-            return "长期记忆中没有找到与该关键词相关的信息";
+            if (results.matches().isEmpty()) {
+                return "在你的知识库中没有找到与该问题相关的信息。";
+            }
+
+            // 3. 收集命中子块的 parentId，回溯父块
+            StringBuilder sb = new StringBuilder("从知识库中检索到以下相关内容：\n\n");
+            java.util.Set<String> seenParentIds = new java.util.HashSet<>();
+
+            for (var match : results.matches()) {
+                TextSegment segment = match.embedded();
+                if (segment == null || segment.metadata() == null) continue;
+
+                String parentId = segment.metadata().getString("parentId");
+                String fileName = segment.metadata().getString("fileName");
+
+                // 避免重复回溯同一个父块
+                if (parentId != null && !seenParentIds.contains(parentId)) {
+                    seenParentIds.add(parentId);
+
+                    // 从 MongoDB 取出父块完整内容
+                    KnowledgeChunk parentChunk = mongoTemplate.findById(parentId, KnowledgeChunk.class);
+                    if (parentChunk != null) {
+                        sb.append("--- 来源: ").append(fileName != null ? fileName : "未知文件").append(" ---\n");
+                        sb.append(parentChunk.getContent()).append("\n\n");
+                    }
+                }
+            }
+
+            return sb.toString();
+
+        } catch (Exception e) {
+            log.error("知识库检索失败", e);
+            return "知识库检索出错: " + e.getMessage();
         }
-
-        StringBuilder result = new StringBuilder("从长期记忆中找到了以下相关事实：\n");
-        for (Memo memo : memos) {
-            result.append("- ").append(memo.getFact()).append("\n");
-        }
-        return result.toString();
     }
 
 //    private String parseWeatherResponse(String json) throws Exception {

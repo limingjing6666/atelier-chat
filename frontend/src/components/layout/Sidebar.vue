@@ -12,8 +12,11 @@
  * active session 由 ChatView 通过 :active-id 传入，匹配上的项加 active 样式。
  */
 import { ref, computed, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
 import { listSessions } from '@/api/sessions';
 import SoulManagerModal from './SoulManagerModal.vue';
+
+const router = useRouter();
 
 const props = defineProps({
   activeId: { type: String, default: null },
@@ -164,6 +167,13 @@ const avatarLetter = computed(() => {
     </div>
 
     <div class="sidebar-footer">
+      <button class="manage-souls-btn" @click="router.push('/knowledge')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+        </svg>
+        <span>知识库管理</span>
+      </button>
+
       <button class="manage-souls-btn" @click="showSoulModal = true">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
