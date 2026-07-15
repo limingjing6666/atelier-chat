@@ -167,8 +167,24 @@ public class DocumentProcessingService {
             }
         }
 
-        // 不支持的格式
-        log.warn("不支持的文件格式: {}", fileName);
+        // 不支持的格式或者是二进制格式，交给 Tika 解析
+        try {
+            org.apache.tika.parser.AutoDetectParser parser = new org.apache.tika.parser.AutoDetectParser();
+            org.apache.tika.metadata.Metadata metadata = new org.apache.tika.metadata.Metadata();
+            org.apache.tika.parser.ParseContext context = new org.apache.tika.parser.ParseContext();
+            codes.limingjing.aichatdemo.Util.MarkdownContentHandler handler = new codes.limingjing.aichatdemo.Util.MarkdownContentHandler();
+            
+            parser.parse(inputStream, handler, metadata, context);
+            
+            String mdText = handler.toString();
+            if (!mdText.isBlank()) {
+                return mdText;
+            }
+        } catch (Exception e) {
+            log.error("Tika 解析文件失败: {}", fileName, e);
+        }
+
+        log.warn("无法提取文本或文件为空: {}", fileName);
         return null;
     }
 

@@ -90,6 +90,18 @@
             <version>${langchain4j.community.version}</version>
         </dependency>
 
+        <!-- 5. Apache Tika (Document Parsing) -->
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-core</artifactId>
+            <version>2.9.2</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-parsers-standard-package</artifactId>
+            <version>2.9.2</version>
+        </dependency>
+
         <!-- ================= 其他依赖区域 ================= -->
 
         <dependency>

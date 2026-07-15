@@ -20,7 +20,7 @@ public class SeparateChatAssistantConfig {
         return memoryId -> MessageWindowChatMemory.builder()
                 .id(memoryId)
                 .chatMemoryStore(mongoChatMemoryStore)
-                .maxMessages(100)
+                .maxMessages(1000)
                 .build();
     }
 
