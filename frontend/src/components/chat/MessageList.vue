@@ -17,7 +17,7 @@ import EmptyState from './EmptyState.vue';
 const props = defineProps({
   messages: { type: Array, required: true }
 });
-defineEmits(['pick-prompt']);
+defineEmits(['pick-prompt', 'preview']);
 
 const scroller = ref(null);
 
@@ -77,6 +77,7 @@ onUnmounted(() => {
         v-for="m in messages"
         :key="m.id"
         :message="m"
+        @preview="$emit('preview', $event)"
       />
     </div>
   </main>

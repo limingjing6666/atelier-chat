@@ -15,10 +15,13 @@ import { computed } from 'vue';
 import { renderMarkdown } from '@/utils/markdown';
 import ClockWidget from './ClockWidget.vue';
 import WeatherWidget from './WeatherWidget.vue';
+import WordWidget from './WordWidget.vue';
 
 const props = defineProps({
   message: { type: Object, required: true }
 });
+
+defineEmits(['preview']);
 
 // 核心：拦截与解析大模型下发的 Generative UI 占位符
 const parsedContent = computed(() => {
@@ -100,6 +103,12 @@ const initial = computed(() => (props.message.role === 'user' ? 'L' : 'A'));
           :location="widget.args[0]" 
           :condition="widget.args[1]" 
           :temp="widget.args[2]" 
+        />
+        <WordWidget
+          v-if="widget.type === 'Word'"
+          :filename="widget.args[0]"
+          :url="widget.args[1]"
+          @preview="$emit('preview', $event)"
         />
       </template>
     </div>

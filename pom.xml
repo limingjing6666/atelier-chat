@@ -102,6 +102,18 @@
             <version>2.9.2</version>
         </dependency>
 
+        <!-- 6. Markdown to Docx (Flexmark) -->
+        <dependency>
+            <groupId>com.vladsch.flexmark</groupId>
+            <artifactId>flexmark-all</artifactId>
+            <version>0.64.8</version>
+        </dependency>
+        <dependency>
+            <groupId>com.vladsch.flexmark</groupId>
+            <artifactId>flexmark-docx-converter</artifactId>
+            <version>0.64.8</version>
+        </dependency>
+
         <!-- ================= 其他依赖区域 ================= -->
 
         <dependency>

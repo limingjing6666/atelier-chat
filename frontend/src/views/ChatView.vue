@@ -9,6 +9,7 @@ import Sidebar from '@/components/layout/Sidebar.vue';
 import BrandHeader from '@/components/layout/BrandHeader.vue';
 import MessageList from '@/components/chat/MessageList.vue';
 import ChatInput from '@/components/chat/ChatInput.vue';
+import DocxPreview from '@/components/chat/DocxPreview.vue';
 import { storeToRefs } from 'pinia';
 import { useChatStore } from '@/stores/chat';
 import { useAuthStore } from '@/stores/auth';
@@ -131,12 +132,32 @@ function onLogout() {
   logout();                  // useAuth 内部清状态 + tokenStore
   router.push('/login');
 }
+
+// ==========================================
+// Word 文档预览逻辑
+// ==========================================
+const previewUrl = ref(null);
+const isPreviewOpen = ref(false);
+const isSidebarCollapsed = ref(false);
+
+function handlePreviewWord(url) {
+  previewUrl.value = url;
+  isPreviewOpen.value = true;
+}
+
+function closePreview() {
+  isPreviewOpen.value = false;
+  setTimeout(() => {
+    previewUrl.value = null;
+  }, 300); // 等待动画结束
+}
 </script>
 
 <template>
   <div class="page-layout">
     <Sidebar
       ref="sidebarRef"
+      :class="{ collapsed: isSidebarCollapsed }"
       :active-id="sessionId"
       :username="user?.userName || ''"
       @new-chat="onNewChat"
@@ -151,9 +172,15 @@ function onLogout() {
         :is-streaming="isStreaming"
         :idle="messages.length === 0 && !isStreaming"
         :soul-name="activeSoulName"
+        :is-sidebar-collapsed="isSidebarCollapsed"
+        @toggle-sidebar="isSidebarCollapsed = !isSidebarCollapsed"
       />
 
-      <MessageList :messages="messages" @pick-prompt="(t) => inputRef?.setText(t)" />
+      <MessageList 
+        :messages="messages" 
+        @pick-prompt="(t) => inputRef?.setText(t)" 
+        @preview="handlePreviewWord"
+      />
 
       <ChatInput
         ref="inputRef"
@@ -166,6 +193,22 @@ function onLogout() {
 
       <div v-if="error" class="error-toast" role="status">{{ error }}</div>
     </main>
+
+    <!-- 右侧文档预览侧边栏 -->
+    <aside :class="['preview-sidebar', { 'is-open': isPreviewOpen }]">
+      <div class="preview-header">
+        <h3 class="preview-title">文档预览</h3>
+        <button class="close-btn" @click="closePreview" title="关闭预览">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="preview-content" v-if="previewUrl">
+        <DocxPreview :url="previewUrl" />
+      </div>
+    </aside>
   </div>
 </template>
 
@@ -202,5 +245,63 @@ function onLogout() {
   letter-spacing: 0.04em;
   max-width: 90vw;
   z-index: 10;
+}
+
+.preview-sidebar {
+  width: 0;
+  background-color: var(--bg-elevated);
+  border-left: 1px solid var(--border-strong);
+  transition: width 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 20;
+}
+
+.preview-sidebar.is-open {
+  width: 50%; /* 占据一半宽度，或者可以写死 600px */
+  min-width: 400px;
+}
+
+.preview-header {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border-strong);
+  background-color: var(--bg);
+  flex-shrink: 0;
+}
+
+.preview-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.close-btn {
+  background: transparent;
+  border: none;
+  color: var(--fg-muted);
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+
+.close-btn:hover {
+  background: rgba(255,255,255,0.1);
+  color: var(--fg);
+}
+
+.preview-content {
+  flex: 1;
+  overflow: hidden;
+  background: #ffffff; /* 预览区底色为白 */
 }
 </style>

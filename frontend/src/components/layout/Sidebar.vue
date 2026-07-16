@@ -214,6 +214,14 @@ const avatarLetter = computed(() => {
   flex-direction: column;
   height: 100%;
   flex-shrink: 0;
+  transition: width 0.3s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.3s ease;
+  overflow: hidden;
+}
+
+.sidebar.collapsed {
+  width: 0;
+  border-right: none;
+  opacity: 0;
 }
 
 .sidebar-header {

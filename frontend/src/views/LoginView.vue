@@ -12,6 +12,7 @@
 import { ref, reactive } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
+import BallpitBackground from '@/components/backgrounds/BallpitBackground.vue';
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -77,6 +78,7 @@ async function handleLogin(e) {
 
 <template>
   <div class="auth-page">
+    <BallpitBackground />
     <div class="auth-card">
       <div class="brand-header">
         <svg viewBox="0 0 24 24" width="28" height="28" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -144,18 +146,22 @@ async function handleLogin(e) {
   align-items: center;
   justify-content: center;
   min-height: 100dvh;
-  background-color: var(--bg);
+  background-color: #0d0d12;
   padding: 1rem;
 }
 
 .auth-card {
   width: 100%;
   max-width: 400px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  background: rgba(20, 20, 25, 0.4);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--r-lg);
   padding: 2.5rem 2rem;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+  position: relative;
+  z-index: 10;
 }
 
 .brand-header {
@@ -169,7 +175,7 @@ async function handleLogin(e) {
 .brand-name {
   font-weight: 600;
   font-size: 1.5rem;
-  color: var(--fg);
+  color: #ffffff;
   letter-spacing: -0.02em;
 }
 
@@ -177,7 +183,7 @@ async function handleLogin(e) {
   text-align: center;
   font-size: 1.5rem;
   font-weight: 600;
-  color: var(--fg);
+  color: #ffffff;
   margin-bottom: 0.5rem;
 }
 
@@ -202,7 +208,7 @@ async function handleLogin(e) {
 
 label {
   font-size: var(--fs-sm);
-  color: var(--fg-muted);
+  color: rgba(255, 255, 255, 0.7);
   font-weight: 500;
 }
 
@@ -225,19 +231,20 @@ label {
 input {
   width: 100%;
   padding: 0.75rem 1rem;
-  background: var(--bg);
-  border: 1px solid var(--border);
+  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: var(--r-md);
-  color: var(--fg);
+  color: #ffffff;
   font-size: var(--fs-base);
-  transition: border-color var(--t-base), box-shadow var(--t-base);
+  transition: border-color var(--t-base), box-shadow var(--t-base), background var(--t-base);
 }
 
 input::placeholder {
-  color: var(--fg-subtle);
+  color: rgba(255, 255, 255, 0.4);
 }
 
 input:focus {
+  background: rgba(0, 0, 0, 0.4);
   border-color: var(--accent);
   box-shadow: 0 0 0 1px var(--accent);
   outline: none;
@@ -305,7 +312,7 @@ input.has-error:focus {
   margin-top: 2rem;
   text-align: center;
   font-size: var(--fs-sm);
-  color: var(--fg-muted);
+  color: rgba(255, 255, 255, 0.6);
 }
 
 .link {
