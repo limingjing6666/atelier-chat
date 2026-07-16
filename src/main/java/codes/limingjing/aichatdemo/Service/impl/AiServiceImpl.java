@@ -2,21 +2,19 @@ package codes.limingjing.aichatdemo.Service.impl;
 
 
 import codes.limingjing.aichatdemo.Common.BaseContext;
+import codes.limingjing.aichatdemo.Common.DefaultAgentSoul;
 import codes.limingjing.aichatdemo.Pojo.AgentSoul;
 import codes.limingjing.aichatdemo.Pojo.ChatSession;
 import codes.limingjing.aichatdemo.Pojo.Memo;
+import codes.limingjing.aichatdemo.Pojo.SessionDocument;
 import codes.limingjing.aichatdemo.Pojo.UserProfile;
 import codes.limingjing.aichatdemo.Service.AiService;
 import codes.limingjing.aichatdemo.Service.ChatSessionService;
-import codes.limingjing.aichatdemo.Service.ProfileSummarizer;
 import codes.limingjing.aichatdemo.Service.SeparateChatAssistant;
-import dev.langchain4j.data.segment.TextSegment;
-import dev.langchain4j.model.embedding.EmbeddingModel;
+import codes.limingjing.aichatdemo.Service.SystemPromptBuilder;
 import dev.langchain4j.service.TokenStream;
-import dev.langchain4j.store.embedding.EmbeddingStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -25,7 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
-import java.util.concurrent.Executor;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import static java.util.Collections.singletonMap;
@@ -33,7 +31,6 @@ import static java.util.Collections.singletonMap;
 @Service
 @Slf4j
 public class AiServiceImpl implements AiService {
-
 
     @Autowired
     ChatSessionService chatSessionService;
@@ -45,18 +42,10 @@ public class AiServiceImpl implements AiService {
     private SeparateChatAssistant separateChatAssistant;
 
     @Autowired
-    private EmbeddingModel embeddingModel;
+    private SystemPromptBuilder systemPromptBuilder;
 
-    @Autowired
-    @Qualifier("memoryStore")
-    private EmbeddingStore<TextSegment> embeddingStore;
-
-    @Autowired
-    @Qualifier("aiProfileExecutor")
-    private Executor aiProfileExecutor;
-
-    @Autowired
-    private ProfileSummarizer profileSummarizer;
+    /** 会话级系统提示词快照缓存：sessionId → 冻结的 systemMessage */
+    private final ConcurrentHashMap<String, String> promptSnapshotCache = new ConcurrentHashMap<>();
 
     @Override
     public SseEmitter aiChat(String sessionId, String userMessage) {
@@ -90,57 +79,14 @@ public class AiServiceImpl implements AiService {
         // 累积 token，用于流结束后写 preview 字段
         StringBuilder fullReply = new StringBuilder();
 
-        // 构建动态系统提示词（Agent Soul + User Profile + Memos）
-        String soulContent = "你是一个中立且专业的AI助手。"; // 默认 Soul
-        if (session.getSoulId() != null && !session.getSoulId().isBlank()) {
-            AgentSoul agentSoul = mongoTemplate.findById(session.getSoulId(), AgentSoul.class);
-            if (agentSoul != null && agentSoul.getContent() != null && !agentSoul.getContent().isBlank()) {
-                soulContent = agentSoul.getContent();
-            }
+        // 获取或构建会话级系统提示词快照
+        // 同一 session 内复用快照，保证 System Prompt 不变，命中前缀缓存
+        String systemMessage = promptSnapshotCache.get(sessionId);
+        if (systemMessage == null) {
+            systemMessage = buildSystemPrompt(session, currentUsername);
+            promptSnapshotCache.put(sessionId, systemMessage);
         }
-
-        // 加载 USER.md (画像)
-        UserProfile profile = mongoTemplate.findById(currentUsername, UserProfile.class);
-        String profileText = (profile != null && profile.getSummary() != null && !profile.getSummary().isBlank()) 
-                ? profile.getSummary() : "暂无用户画像信息";
-
-        // 加载 MEMORY.md (环境备忘录)
-        List<Memo> memos = mongoTemplate.find(new Query(Criteria.where("userName").is(currentUsername)), Memo.class);
-        String memoryText = memos.isEmpty() ? "暂无环境备忘录" : memos.stream().map(m -> "- " + m.getFact()).collect(Collectors.joining("\n"));
-
-        // 加载当前会话的文件 (小文件直接塞入Prompt，大文件提示使用检索工具)
-        List<codes.limingjing.aichatdemo.Pojo.SessionDocument> sessionDocs = 
-                mongoTemplate.find(new Query(Criteria.where("sessionId").is(sessionId)), codes.limingjing.aichatdemo.Pojo.SessionDocument.class);
-        StringBuilder fileContext = new StringBuilder();
-        boolean hasLargeFiles = false;
-        
-        if (!sessionDocs.isEmpty()) {
-            fileContext.append("--- 用户在当前对话中上传的文件 ---\n");
-            for (codes.limingjing.aichatdemo.Pojo.SessionDocument doc : sessionDocs) {
-                if (!doc.isLargeFile() && doc.getContent() != null) {
-                    fileContext.append(String.format("<file name=\"%s\">\n%s\n</file>\n", doc.getFileName(), doc.getContent()));
-                } else {
-                    hasLargeFiles = true;
-                    fileContext.append(String.format("- [大文件] %s (请使用 searchSessionFiles 工具进行检索)\n", doc.getFileName()));
-                }
-            }
-        }
-
-        String systemMessage = soulContent + "\n\n"
-                + "【你的最高优先级任务】\n"
-                + "你是一个主动的观察者。在与用户聊天的过程中，只要用户无意中透露了关于他自己的事实（如姓名、偏好、习惯、开发语言等），或者透露了当前项目环境的事实，你必须立刻主动调用 `memory` 工具将这些事实存档，绝对不能等用户要求你去记！\n"
-                + "例如：用户说“我最讨厌写前端CSS了，太折磨人。”\n"
-                + "（你此时必须在回复前，主动调用 memory 工具，target=\"user\", action=\"add\", content=\"讨厌编写前端CSS\"）\n\n"
-                + fileContext.toString() + "\n"
-                + "--- 当前已存在的用户画像 (USER) ---\n"
-                + profileText + "\n\n"
-                + "--- 当前已存在的环境记忆 (MEMORY) ---\n"
-                + memoryText + "\n"
-                + "-----------------------------------\n"
-                + "【UI 渲染绝对指令】\n"
-                + "如果任何工具返回的结果中包含了类似 `[UI:xxx:xxx]` 的特殊标签（如时间、天气等组件），你必须在回复中【原封不动、一字不差】地输出该标签！绝对不要去解释或用自然语言复述它的内容！这是用于触发前端界面的核心指令。\n"
-                + "-----------------------------------\n"
-                + "注意：你的记忆总容量有限，如果收到字数超限的错误，请主动使用 replace 动作进行替换精简。";
+        log.info("systemPrompt:\n{}", systemMessage);
 
         TokenStream tokenStream = separateChatAssistant.chat(sessionId, systemMessage, userMessage);
 
@@ -179,7 +125,6 @@ public class AiServiceImpl implements AiService {
                         chatSessionService.autoTitleFromFirstMessage(sessionId, userMessage);
                     }
                     // 原本写入向量库的代码已被移除，改用基于 MongoDB 的主动历史检索 (searchChatHistory 工具)
-
                     // 原本的第三层记忆（异步更新用户画像）已被移除，改用 Tool Calling 主动记录机制。
 
                     emitter.complete();
@@ -190,5 +135,56 @@ public class AiServiceImpl implements AiService {
 
         return  emitter;
 
+    }
+
+    /**
+     * 从数据库加载数据并构建系统提示词。
+     * 仅在快照缺失时调用（首条消息或服务重启后）。
+     */
+    private String buildSystemPrompt(ChatSession session, String currentUsername) {
+        // 加载 Agent Soul
+        String soulContent = DefaultAgentSoul.soulContent;
+
+        if (session.getSoulId() != null && !session.getSoulId().isBlank()) {
+            AgentSoul agentSoul = mongoTemplate.findById(session.getSoulId(), AgentSoul.class);
+            if (agentSoul != null && agentSoul.getContent() != null && !agentSoul.getContent().isBlank()) {
+                soulContent = agentSoul.getContent();
+            }
+        }
+        log.info("soulContent:\n{}", soulContent);
+
+        // 加载 USER.md (画像)
+        UserProfile profile = mongoTemplate.findById(currentUsername, UserProfile.class);
+        String profileText = (profile != null && profile.getSummary() != null && !profile.getSummary().isBlank())
+                ? profile.getSummary() : "暂无用户画像信息";
+        log.info("profileText:{}", profileText);
+
+        // 加载 MEMORY.md (环境备忘录)
+        List<Memo> memos = mongoTemplate.find(new Query(Criteria.where("userName").is(currentUsername)), Memo.class);
+        String memoryText = memos.isEmpty() ? "暂无相关记忆" : memos.stream().map(m -> "- " + m.getFact()).collect(Collectors.joining("\n"));
+        log.info("memoryText:{}", memoryText);
+        // 加载当前会话的文件 (小文件直接塞入Prompt，大文件提示使用检索工具)
+        List<SessionDocument> sessionDocs = mongoTemplate.find(new Query(Criteria.where("sessionId").is(session.getId())), SessionDocument.class);
+        StringBuilder fileContext = new StringBuilder();
+        if (!sessionDocs.isEmpty()) {
+            fileContext.append("--- 用户在当前对话中上传的文件 ---\n");
+            for (SessionDocument doc : sessionDocs) {
+                if (!doc.isLargeFile() && doc.getContent() != null) {
+                    fileContext.append(String.format("<file name=\"%s\">\n%s\n</file>\n", doc.getFileName(), doc.getContent()));
+                } else {
+                    fileContext.append(String.format("- [大文件] %s (请使用 searchSessionFiles 工具进行检索)\n", doc.getFileName()));
+                }
+            }
+        }
+
+        return systemPromptBuilder.build(soulContent, profileText, memoryText, fileContext.toString());
+    }
+
+    /**
+     * 使指定会话的系统提示词快照失效。
+     * 当用户在会话中上传新文件等需要刷新上下文时调用。
+     */
+    public void invalidateSnapshot(String sessionId) {
+        promptSnapshotCache.remove(sessionId);
     }
 }

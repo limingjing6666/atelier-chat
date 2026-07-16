@@ -4,6 +4,8 @@
  */
 import { ref, nextTick, onMounted } from 'vue';
 import { uploadSessionFile } from '@/api/sessions';
+import EmojiPicker from 'vue3-emoji-picker';
+import 'vue3-emoji-picker/css';
 
 const props = defineProps({
   sessionId: { type: String, default: null },
@@ -14,6 +16,29 @@ const emit = defineEmits(['send', 'cancel']);
 
 const text = ref('');
 const taRef = ref(null);
+const showEmoji = ref(false);
+
+function onSelectEmoji(emoji) {
+  const el = taRef.value;
+  if (el) {
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    text.value = text.value.slice(0, start) + emoji.i + text.value.slice(end);
+    nextTick(() => {
+      el.focus();
+      el.setSelectionRange(start + emoji.i.length, start + emoji.i.length);
+      autoResize();
+      closeEmoji();
+    });
+  } else {
+    text.value += emoji.i;
+    closeEmoji();
+  }
+}
+
+function closeEmoji() {
+  showEmoji.value = false;
+}
 
 function autoResize() {
   const el = taRef.value;
@@ -124,8 +149,20 @@ onMounted(() => {
     </div>
     
     <div class="input-container">
-      <div class="input-actions-left">
-        <button class="action-btn" aria-label="Emoji">
+      <div class="input-actions-left" style="position: relative;">
+        <div v-if="showEmoji" class="emoji-picker-overlay" @click="closeEmoji"></div>
+        <div v-if="showEmoji" class="emoji-picker-container" @click.stop>
+          <EmojiPicker 
+            :native="true" 
+            theme="dark" 
+            :disable-search="true" 
+            :disable-skin-tones="true" 
+            :hide-group-names="true" 
+            :hide-group-icons="false" 
+            @select="onSelectEmoji" 
+          />
+        </div>
+        <button class="action-btn" aria-label="Emoji" @click.stop="showEmoji = !showEmoji">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="10"></circle>
             <path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
@@ -187,6 +224,35 @@ onMounted(() => {
   align-items: center;
 }
 
+.emoji-picker-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 99;
+}
+
+.emoji-picker-container {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 12px;
+  z-index: 100;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #1e1e21;
+}
+
+.emoji-picker-container :deep(.v3-emoji-picker) {
+  background: transparent;
+  border: none;
+}
+
+/* Hide the bottom footer text entirely */
+.emoji-picker-container :deep(.v3-footer) {
+  display: none !important;
+}
+
 .file-chips {
   display: flex;
   flex-wrap: wrap;
@@ -237,17 +303,21 @@ onMounted(() => {
 .input-container {
   width: 100%;
   max-width: 800px;
-  background: #25262b; /* Slightly lighter dark for the input bar */
+  background: rgba(30, 30, 35, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 16px;
   display: flex;
   align-items: flex-end;
   padding: 0.75rem 1rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  transition: box-shadow var(--t-base);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  transition: box-shadow var(--t-base), border-color var(--t-base);
 }
 
 .input-container:focus-within {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--accent);
+  border-color: rgba(220, 245, 117, 0.3);
 }
 
 .input-actions-left {
@@ -284,7 +354,7 @@ textarea {
 }
 
 textarea::placeholder { 
-  color: var(--fg-subtle); 
+  color: rgba(255, 255, 255, 0.4); 
 }
 
 .input-actions-right {
@@ -297,7 +367,7 @@ textarea::placeholder {
 
 .footer-hint {
   font-size: 11px;
-  color: var(--fg-subtle);
+  color: rgba(255, 255, 255, 0.3);
   white-space: nowrap;
 }
 

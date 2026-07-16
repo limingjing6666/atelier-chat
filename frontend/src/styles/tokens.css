@@ -27,11 +27,11 @@
      字体回退链按"系统自带 CJK 字体 → 通用 sans-serif"顺序,
      否则浏览器会显示 □ / ? 占位(常见于 Linux/精简环境)。
   */
-  --font-sans: 'Geist', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+  --font-sans: 'Inter', 'Geist', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
                'WenQuanYi Micro Hei', 'Noto Sans CJK SC', ui-sans-serif,
                system-ui, -apple-system, sans-serif;
-  --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', 'Cascadia Code',
-               'JetBrains Mono', monospace;
+  --font-mono: 'JetBrains Mono', 'Geist Mono', ui-monospace, 'SF Mono', 'Cascadia Code',
+               monospace;
 
   /* --- Scale --- */
   --fs-xs: 0.625rem;     /* 10px */

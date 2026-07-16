@@ -1,30 +1,32 @@
 package codes.limingjing.aichatdemo.FunctionCall;
 
 import codes.limingjing.aichatdemo.Common.commonUtil;
-import codes.limingjing.aichatdemo.Pojo.ChatMemoryDocument;
-import codes.limingjing.aichatdemo.Pojo.ChatSession;
-import codes.limingjing.aichatdemo.Pojo.KnowledgeChunk;
-import codes.limingjing.aichatdemo.Pojo.Memo;
-import codes.limingjing.aichatdemo.Pojo.UserProfile;
+import codes.limingjing.aichatdemo.Pojo.*;
 import codes.limingjing.aichatdemo.Service.ChatSessionService;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.vladsch.flexmark.docx.converter.DocxRenderer;
+import com.vladsch.flexmark.parser.Parser;
+import com.vladsch.flexmark.util.ast.Node;
+import com.vladsch.flexmark.util.data.MutableDataSet;
+import dev.langchain4j.agent.tool.P;
+import dev.langchain4j.agent.tool.Tool;
+import dev.langchain4j.agent.tool.ToolMemoryId;
 import dev.langchain4j.data.embedding.Embedding;
+import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.store.embedding.EmbeddingSearchRequest;
 import dev.langchain4j.store.embedding.EmbeddingSearchResult;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.langchain4j.store.embedding.filter.MetadataFilterBuilder;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.langchain4j.agent.tool.P;
-import dev.langchain4j.agent.tool.Tool;
-import dev.langchain4j.agent.tool.ToolMemoryId;
-import dev.langchain4j.data.message.ChatMessage;
 import jakarta.mail.*;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import lombok.extern.slf4j.Slf4j;
+import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -34,22 +36,15 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestTemplate;
 
+import java.io.File;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
-import java.io.File;
-
-import com.vladsch.flexmark.docx.converter.DocxRenderer;
-import com.vladsch.flexmark.parser.Parser;
-import com.vladsch.flexmark.util.data.MutableDataSet;
-import com.vladsch.flexmark.util.ast.Node;
-import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
 
 
 @Slf4j
@@ -84,13 +79,8 @@ public class Tools {
     private EmbeddingModel embeddingModel;
 
     @Autowired
-    @org.springframework.beans.factory.annotation.Qualifier("knowledgeStore")
+    @Qualifier("knowledgeStore")
     private EmbeddingStore<TextSegment> knowledgeStore;
-
-    @Tool(name = "multiply", value = "用于乘法计算的工具（注意此方法的方法的返回值是int类型，注意防止计算结果溢出，如果计算数值过大，可以放弃此工具，返回提示：结果过大无法计算的提示）")
-    public int multiply(int a, int b) {
-        return a * b;
-    }
 
 
     @Tool(name = "searchByInternet",value = "联网搜索工具")
@@ -247,11 +237,22 @@ public class Tools {
         } else if ("memory".equalsIgnoreCase(target)) {
             // 操作 Memo
             if ("add".equalsIgnoreCase(action)) {
-                // 检查总字数是否超限
+                // 检查总字数是否超限，超限时自动淘汰最旧条目
                 List<Memo> memos = mongoTemplate.find(new Query(Criteria.where("userName").is(username)), Memo.class);
                 int totalLen = memos.stream().mapToInt(m -> m.getFact().length()).sum() + content.length();
                 if (totalLen > 1000) {
-                    return "错误：当前 memory 超过 1000 字符限制 (当前 " + totalLen + "/1000)。请使用 'remove' 或 'replace' 精简条目。";
+                    // 按时间升序排列，淘汰最旧的条目
+                    memos.sort(Comparator.comparing(Memo::getCreateTime));
+                    Iterator<Memo> it = memos.iterator();
+                    while (totalLen > 1000 && it.hasNext()) {
+                        Memo oldest = it.next();
+                        totalLen -= oldest.getFact().length();
+                        mongoTemplate.remove(oldest);
+                        it.remove();
+                    }
+                    if (totalLen > 1000) {
+                        return "错误：单条记忆内容过长 (" + content.length() + " 字符)，请精简内容后重试。";
+                    }
                 }
                 Memo memo = new Memo();
                 memo.setUserName(username);

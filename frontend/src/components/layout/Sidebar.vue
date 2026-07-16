@@ -262,6 +262,25 @@ const avatarLetter = computed(() => {
   flex: 1;
   overflow-y: auto;
   padding: 1rem 0;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+}
+
+.sidebar-content::-webkit-scrollbar {
+  width: 4px;
+}
+
+.sidebar-content::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-content::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+}
+
+.sidebar-content::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .section-title {
@@ -297,13 +316,13 @@ const avatarLetter = computed(() => {
   padding: 0.625rem 0.75rem;
   border-radius: var(--r-md);
   cursor: pointer;
-  color: var(--fg-muted);
+  color: rgba(255, 255, 255, 0.7);
   transition: background var(--t-fast), color var(--t-fast);
   margin-bottom: 0.125rem;
   gap: 0.5rem;
 }
-.chat-item:hover { background: var(--bg-elevated); color: var(--fg); }
-.chat-item.active { background: var(--bg-elevated); color: var(--fg); }
+.chat-item:hover { background: rgba(255, 255, 255, 0.05); color: #ffffff; }
+.chat-item.active { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
 
 .chat-item-left {
   display: flex;
@@ -330,7 +349,7 @@ const avatarLetter = computed(() => {
 
 .chat-time {
   font-size: 10px;
-  color: var(--fg-subtle);
+  color: rgba(255, 255, 255, 0.4);
 }
 .chat-time.active-text { color: var(--accent); }
 

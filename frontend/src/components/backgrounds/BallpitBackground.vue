@@ -1,22 +1,11 @@
 <template>
   <div class="ballpit-wrapper">
     <canvas ref="canvasRef" style="width: 100%; height: 100%; display: block;"></canvas>
-    <div v-if="errorMsg" style="position: fixed; top: 0; left: 0; background: red; color: white; padding: 20px; z-index: 9999;">
-      {{ errorMsg }}
-    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount, onErrorCaptured } from 'vue';
-
-const errorMsg = ref('');
-window.addEventListener('error', (e) => {
-  errorMsg.value += e.message + ' | ';
-});
-window.addEventListener('unhandledrejection', (e) => {
-  errorMsg.value += (e.reason && e.reason.message) || e.reason + ' | ';
-});
+import { ref, onMounted, onBeforeUnmount } from 'vue';
 
 import {
   Vector3 as a,
@@ -602,7 +591,7 @@ class Z extends d {
     const s = new z();
     const n = new p(e, 0.04).fromScene(s).texture;
     const o = new g();
-    const r = new Y({ envMap: n, ...i.materialParams });
+    const r = new c({ envMap: n, ...i.materialParams });
     r.envMapRotation.x = -Math.PI / 2;
     super(o, r, i.count);
     this.config = i;
@@ -681,6 +670,11 @@ function createBallpit(e, t = {}) {
   i.camera.lookAt(0, 0, 0);
   i.cameraMaxAspect = 1.5;
   i.resize();
+  
+  // 注入真实的边界以便小球正确铺满全屏，而不是挤在默认的5x5盒子里
+  t.maxX = i.size.wWidth / 2;
+  t.maxY = i.size.wHeight / 2;
+  
   initialize(t);
   const n = new y();
   const o = new w(new a(0, 0, 1), 0);
@@ -711,15 +705,6 @@ function createBallpit(e, t = {}) {
     }
     s = new Z(i.renderer, e);
     i.scene.add(s);
-    
-    // Test cube to debug rendering
-    const geo = new g(5, 32, 32);
-    const mat = new c({ color: 0xff0000 });
-    const cube = new m();
-    cube.isMesh = true;
-    cube.geometry = geo;
-    cube.material = mat;
-    i.scene.add(cube);
   }
   i.onBeforeRender = e => {
     if (!c) s.update(e);
@@ -728,6 +713,8 @@ function createBallpit(e, t = {}) {
     s.config.maxX = e.wWidth / 2;
     s.config.maxY = e.wHeight / 2;
   };
+  // 初始化尺寸边界
+  i.onAfterResize(i.size);
   return {
     three: i,
     get spheres() {

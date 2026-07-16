@@ -13,6 +13,7 @@ import { ref, reactive } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import BallpitBackground from '@/components/backgrounds/BallpitBackground.vue';
+import CurvedInput from '@/components/ui/CurvedInput.vue';
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -78,7 +79,13 @@ async function handleLogin(e) {
 
 <template>
   <div class="auth-page">
-    <BallpitBackground />
+    <BallpitBackground 
+      :followCursor="false"
+      :gravity="0.03"
+      :friction="0.99"
+      :maxVelocity="0.05"
+      :wallBounce="0.5"
+    />
     <div class="auth-card">
       <div class="brand-header">
         <svg viewBox="0 0 24 24" width="28" height="28" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -93,14 +100,23 @@ async function handleLogin(e) {
       <form @submit="handleLogin" class="auth-form" novalidate>
         <div class="form-group">
           <label for="username">用户名</label>
-          <input
-            type="text"
-            id="username"
+          <CurvedInput
             v-model="form.userName"
             placeholder="请输入您的用户名"
-            :class="{ 'has-error': errors.userName }"
-            autocomplete="username"
-            @input="errors.userName = ''"
+            type="text"
+            name="username"
+            :showButton="false"
+            :showIcon="false"
+            :bend="15"
+            :height="48"
+            theme="dark"
+            buttonColor="var(--accent)"
+            backgroundColor="rgba(0, 0, 0, 0.2)"
+            borderColor="rgba(255, 255, 255, 0.15)"
+            placeholderColor="rgba(255, 255, 255, 0.4)"
+            textColor="#ffffff"
+            width="100%"
+            @update:modelValue="errors.userName = ''"
           />
           <span v-if="errors.userName" class="field-error">{{ errors.userName }}</span>
         </div>
@@ -108,16 +124,25 @@ async function handleLogin(e) {
         <div class="form-group">
           <div class="password-label-row">
             <label for="password">密码</label>
-            <a href="#" class="forgot-link" @click.prevent>忘记密码？</a>
+            <a href="#" class="forgot-link" @click.prevent="errors.form = '演示项目,密码请回忆一下'">忘记密码?</a>
           </div>
-          <input
-            type="password"
-            id="password"
+          <CurvedInput
             v-model="form.password"
             placeholder="请输入您的密码"
-            :class="{ 'has-error': errors.password }"
-            autocomplete="current-password"
-            @input="errors.password = ''"
+            type="password"
+            name="password"
+            :showButton="false"
+            :showIcon="false"
+            :bend="15"
+            :height="48"
+            theme="dark"
+            buttonColor="var(--accent)"
+            backgroundColor="rgba(0, 0, 0, 0.2)"
+            borderColor="rgba(255, 255, 255, 0.15)"
+            placeholderColor="rgba(255, 255, 255, 0.4)"
+            textColor="#ffffff"
+            width="100%"
+            @update:modelValue="errors.password = ''"
           />
           <span v-if="errors.password" class="field-error">{{ errors.password }}</span>
         </div>
@@ -146,70 +171,116 @@ async function handleLogin(e) {
   align-items: center;
   justify-content: center;
   min-height: 100dvh;
-  background-color: #0d0d12;
+  background-color: transparent; /* Assuming BallpitBackground handles the visual */
   padding: 1rem;
+}
+
+@keyframes floatUp {
+  0% { opacity: 0; transform: translateY(30px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeScale {
+  0% { opacity: 0; transform: scale(0.95); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 .auth-card {
   width: 100%;
-  max-width: 400px;
-  background: rgba(20, 20, 25, 0.4);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: var(--r-lg);
-  padding: 2.5rem 2rem;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+  max-width: 420px;
+  background: linear-gradient(135deg, rgba(20, 20, 25, 0.6) 0%, rgba(10, 10, 15, 0.8) 100%);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  /* Inner glass edge */
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-top: 1px solid rgba(255, 255, 255, 0.25);
+  border-left: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 24px;
+  padding: 3rem 2.5rem;
+  box-shadow: 
+    0 24px 60px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 0 80px rgba(212, 237, 49, 0.05); /* subtle ambient glow */
   position: relative;
   z-index: 10;
+  animation: floatUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+/* Staggered entrance for form elements */
+.brand-header, .auth-title, .auth-subtitle, .auth-form > *, .auth-footer {
+  opacity: 0;
+  animation: fadeScale 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.brand-header { animation-delay: 0.1s; }
+.auth-title { animation-delay: 0.2s; }
+.auth-subtitle { animation-delay: 0.3s; }
+.form-group:nth-child(1) { animation-delay: 0.4s; }
+.form-group:nth-child(2) { animation-delay: 0.5s; }
+.submit-btn { animation-delay: 0.6s; }
+.auth-footer { animation-delay: 0.7s; }
 
 .brand-header {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.75rem;
   margin-bottom: 2rem;
 }
 
 .brand-name {
-  font-weight: 600;
-  font-size: 1.5rem;
+  font-weight: 700;
+  font-size: 1.75rem;
   color: #ffffff;
   letter-spacing: -0.02em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
 }
 
 .auth-title {
   text-align: center;
-  font-size: 1.5rem;
-  font-weight: 600;
+  font-size: 1.75rem;
+  font-weight: 700;
   color: #ffffff;
   margin-bottom: 0.5rem;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
 }
 
 .auth-subtitle {
   text-align: center;
   font-size: var(--fs-sm);
-  color: var(--fg-subtle);
-  margin-bottom: 2rem;
+  color: rgba(255, 255, 255, 0.85);
+  margin-bottom: 2.5rem;
 }
 
 .auth-form {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 1.5rem;
 }
 
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.75rem;
 }
 
 label {
-  font-size: var(--fs-sm);
-  color: rgba(255, 255, 255, 0.7);
-  font-weight: 500;
+  font-size: 0.875rem;
+  color: rgba(255, 255, 255, 0.95);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Neon dot next to label */
+label::before {
+  content: '';
+  display: block;
+  width: 6px;
+  height: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+  box-shadow: 0 0 8px var(--accent);
 }
 
 .password-label-row {
@@ -219,88 +290,99 @@ label {
 }
 
 .forgot-link {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--accent);
   text-decoration: none;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
 }
 
 .forgot-link:hover {
-  text-decoration: underline;
-}
-
-input {
-  width: 100%;
-  padding: 0.75rem 1rem;
-  background: rgba(0, 0, 0, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: var(--r-md);
-  color: #ffffff;
-  font-size: var(--fs-base);
-  transition: border-color var(--t-base), box-shadow var(--t-base), background var(--t-base);
-}
-
-input::placeholder {
-  color: rgba(255, 255, 255, 0.4);
-}
-
-input:focus {
-  background: rgba(0, 0, 0, 0.4);
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-  outline: none;
-}
-
-input.has-error {
-  border-color: #ff5a5f;
-}
-
-input.has-error:focus {
-  border-color: #ff5a5f;
-  box-shadow: 0 0 0 1px #ff5a5f;
+  background: rgba(212, 237, 49, 0.1);
+  box-shadow: 0 0 10px rgba(212, 237, 49, 0.2);
 }
 
 .field-error {
   color: #ff5a5f;
   font-size: 12px;
+  font-weight: 500;
+  margin-left: 0.25rem;
 }
 
 .form-error {
-  background: rgba(255, 90, 95, 0.1);
-  border: 1px solid rgba(255, 90, 95, 0.3);
-  color: #ff5a5f;
-  padding: 0.625rem 0.875rem;
-  border-radius: var(--r-md);
+  background: rgba(255, 90, 95, 0.15);
+  border: 1px solid rgba(255, 90, 95, 0.4);
+  color: #ffb4b6;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
   font-size: var(--fs-sm);
   margin-top: -0.25rem;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(255, 90, 95, 0.1);
 }
 
+/* Holographic Breathing Button */
 .submit-btn {
-  margin-top: 0.5rem;
+  margin-top: 1rem;
   width: 100%;
-  padding: 0.75rem;
-  background: var(--accent);
-  color: var(--accent-fg);
-  border-radius: var(--r-md);
-  font-size: var(--fs-base);
-  font-weight: 600;
+  padding: 1rem;
+  background: linear-gradient(135deg, var(--accent) 0%, #b3cf22 100%);
+  color: #000000;
+  border-radius: 30px; /* Pill shape */
+  font-size: 1.05rem;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: opacity var(--t-fast);
+  border: none;
+  cursor: pointer;
+  box-shadow: 
+    0 8px 24px rgba(212, 237, 49, 0.4),
+    inset 0 2px 4px rgba(255, 255, 255, 0.4);
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  position: relative;
+  overflow: hidden;
+}
+
+.submit-btn::after {
+  content: '';
+  position: absolute;
+  top: 0; left: -100%;
+  width: 50%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+  transition: all 0.5s ease;
 }
 
 .submit-btn:hover:not(:disabled) {
-  opacity: 0.9;
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 
+    0 12px 32px rgba(212, 237, 49, 0.6),
+    inset 0 2px 4px rgba(255, 255, 255, 0.5);
+  filter: brightness(1.1);
+}
+
+.submit-btn:hover:not(:disabled)::after {
+  left: 200%;
+  transition: all 0.8s ease;
+}
+
+.submit-btn:active:not(:disabled) {
+  transform: translateY(2px) scale(0.98);
+  box-shadow: 0 4px 12px rgba(212, 237, 49, 0.3);
 }
 
 .submit-btn:disabled {
-  opacity: 0.7;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.4);
+  box-shadow: none;
   cursor: not-allowed;
 }
 
 .spinner {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   animation: spin 1s linear infinite;
 }
 
@@ -309,19 +391,33 @@ input.has-error:focus {
 }
 
 .auth-footer {
-  margin-top: 2rem;
+  margin-top: 2.5rem;
   text-align: center;
-  font-size: var(--fs-sm);
-  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .link {
   color: var(--accent);
   text-decoration: none;
-  font-weight: 500;
+  font-weight: 600;
+  position: relative;
+  padding-bottom: 2px;
 }
 
-.link:hover {
-  text-decoration: underline;
+.link::after {
+  content: '';
+  position: absolute;
+  left: 0; bottom: 0;
+  width: 100%; height: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.3s ease;
+}
+
+.link:hover::after {
+  transform: scaleX(1);
+  transform-origin: left;
 }
 </style>

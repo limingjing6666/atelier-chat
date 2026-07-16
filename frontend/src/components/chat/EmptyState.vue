@@ -89,17 +89,19 @@ function pick(p) {
 
 h1 {
   font-size: var(--fs-xl);
-  font-weight: 400;
-  letter-spacing: -0.028em;
+  font-weight: 700;
+  letter-spacing: -0.04em;
   line-height: 1.1;
-  color: var(--fg);
+  color: #ffffff;
   max-width: 16ch;
   padding-bottom: 0.25rem;
+  text-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 h1 em {
   color: var(--accent);
   font-style: italic;
-  font-weight: 400;
+  font-weight: 600;
+  text-shadow: 0 0 24px rgba(220, 245, 117, 0.5), 0 0 40px rgba(220, 245, 117, 0.2);
 }
 
 p {
@@ -122,23 +124,27 @@ p {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.875rem 1rem;
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: 0.625rem;
+  padding: 1rem;
+  background: rgba(20, 20, 25, 0.5);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--t-base), background var(--t-base), transform var(--t-fast);
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
 }
 .starter:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-elevated);
+  border-color: rgba(220, 245, 117, 0.3);
+  background: rgba(30, 30, 35, 0.6);
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3), 0 0 20px rgba(220, 245, 117, 0.08);
 }
 .starter:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.starter:active { transform: translateY(1px); }
+.starter:active { transform: translateY(1px) scale(0.98); }
 
 .starter-icon {
   display: inline-flex;
@@ -161,17 +167,19 @@ p {
 
 .starter-label {
   font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  letter-spacing: 0.14em;
+  font-size: 10px;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--fg-subtle);
+  color: var(--accent);
+  opacity: 0.9;
+  font-weight: 600;
 }
 
 .starter-title {
   font-size: var(--fs-md);
-  font-weight: 500;
-  color: var(--fg);
-  letter-spacing: -0.005em;
+  font-weight: 600;
+  color: #ffffff;
+  letter-spacing: -0.01em;
 }
 
 @media (max-width: 640px) {
