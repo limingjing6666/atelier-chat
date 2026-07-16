@@ -47,6 +47,14 @@ public class commonUtil {
         sb.append("能见度：").append(visKm).append(" km\n");
         sb.append("气压：").append(pressureMb).append(" mb\n");
         sb.append("紫外线指数：").append(uv);
+
+        // 新增：要求大模型原样输出 UI 标签，用于触发前端天气组件
+        sb.append("\n\n请严格在回复末尾原样输出此标签（包含中括号）：[UI:Weather:")
+          .append(name).append("|")
+          .append(text).append("|")
+          .append(tempC)
+          .append("]");
+
         return sb.toString();
     }
 

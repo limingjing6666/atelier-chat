@@ -39,11 +39,24 @@ function scheduleScroll() {
   });
 }
 
-// 监听消息内容变化(join 所有 content 拿到一个字符串做依赖)
+// 监听消息内容变化(主要是流式输出过程中内容追加)
 watch(
   () => props.messages.map(m => m.content).join(''),
   () => {
     scheduleScroll();
+  }
+);
+
+// 监听消息数组的变化(发送新消息、或者切换会话加载历史记录)
+watch(
+  () => props.messages.length,
+  () => {
+    // 数组长度发生变化，说明是新消息或者新会话，直接强制滚动到底部
+    nextTick(() => {
+      if (scroller.value) {
+        scroller.value.scrollTop = scroller.value.scrollHeight;
+      }
+    });
   }
 );
 

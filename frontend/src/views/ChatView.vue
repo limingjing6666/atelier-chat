@@ -79,8 +79,8 @@ const sidebarRef = ref(null);
 // Event handlers wired to child components
 // ==========================================
 
-async function onSend(text) {
-  await send(text);
+async function onSend(payload) {
+  await send(payload);
   // 流结束后刷新侧栏（会话的 updateTime/messageCount/preview/title 都变了）
   sidebarRef.value?.refresh();
 }
@@ -157,6 +157,7 @@ function onLogout() {
 
       <ChatInput
         ref="inputRef"
+        :session-id="sessionId"
         :is-streaming="isStreaming"
         :can-send="canSend"
         @send="onSend"

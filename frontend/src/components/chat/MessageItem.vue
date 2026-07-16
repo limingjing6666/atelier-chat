@@ -13,16 +13,44 @@
  */
 import { computed } from 'vue';
 import { renderMarkdown } from '@/utils/markdown';
+import ClockWidget from './ClockWidget.vue';
+import WeatherWidget from './WeatherWidget.vue';
 
 const props = defineProps({
   message: { type: Object, required: true }
+});
+
+// 核心：拦截与解析大模型下发的 Generative UI 占位符
+const parsedContent = computed(() => {
+  let text = props.message.content || '';
+  const widgets = [];
+  
+  // 正则提取完整的 [UI:Type:arg1|arg2...] 标签
+  const regex = /\[UI:(\w+):(.*?)\]/g;
+  let match;
+  while ((match = regex.exec(text)) !== null) {
+    widgets.push({ 
+      type: match[1], 
+      args: match[2].split('|') 
+    });
+  }
+  
+  // 从原文中抹除完整的标签
+  text = text.replace(regex, '').trim();
+  
+  // 流式过程中，防止半截标签出现导致画面闪烁 (例如 "[UI:Cl")
+  if (props.message.streaming) {
+    text = text.replace(/\[UI:[^\]]*$/, '').trim();
+  }
+  
+  return { text, widgets };
 });
 
 // 流结束后才计算 markdown,流过程中返回 null 走原文渲染
 const renderedHtml = computed(() => {
   if (props.message.streaming) return null;
   if (props.message.role === 'user') return null;            // 用户消息始终原文
-  return renderMarkdown(props.message.content);
+  return renderMarkdown(parsedContent.value.text);
 });
 
 const initial = computed(() => (props.message.role === 'user' ? 'L' : 'A'));
@@ -35,7 +63,7 @@ const initial = computed(() => (props.message.role === 'user' ? 'L' : 'A'));
     <div class="bubble">
       <!-- 流式过程中:纯文本 + cursor,无 markdown 开销 -->
       <template v-if="message.streaming">
-        <span class="plain-text">{{ message.content }}</span>
+        <span class="plain-text">{{ parsedContent.text }}</span>
         <span class="cursor" aria-hidden="true"></span>
       </template>
 
@@ -48,7 +76,31 @@ const initial = computed(() => (props.message.role === 'user' ? 'L' : 'A'));
 
       <!-- 用户消息:纯文本(pre-wrap 保留换行) -->
       <template v-else>
-        {{ message.content }}
+        <div v-if="message.files && message.files.length > 0" class="msg-files">
+          <div v-for="(f, i) in message.files" :key="i" class="msg-file-chip">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px; flex-shrink: 0;">
+              <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path>
+              <polyline points="13 2 13 9 20 9"></polyline>
+            </svg>
+            <span class="file-name">{{ f }}</span>
+          </div>
+        </div>
+        <div v-if="parsedContent.text">{{ parsedContent.text }}</div>
+      </template>
+
+      <!-- 动态挂载的 Generative UI 组件 -->
+      <template v-for="(widget, idx) in parsedContent.widgets" :key="'widget-'+idx">
+        <ClockWidget 
+          v-if="widget.type === 'Clock'" 
+          :time="widget.args[0]" 
+          :location="widget.args[1]" 
+        />
+        <WeatherWidget 
+          v-if="widget.type === 'Weather'" 
+          :location="widget.args[0]" 
+          :condition="widget.args[1]" 
+          :temp="widget.args[2]" 
+        />
       </template>
     </div>
   </article>
@@ -140,5 +192,30 @@ const initial = computed(() => (props.message.role === 'user' ? 'L' : 'A'));
 @media (max-width: 640px) {
   .msg { max-width: 95%; }
   .avatar { width: 26px; height: 26px; font-size: 0.6875rem; }
+}
+
+.msg-files {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.msg-file-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  font-size: 13px;
+  color: var(--fg);
+  max-width: 250px;
+}
+
+.msg-file-chip .file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

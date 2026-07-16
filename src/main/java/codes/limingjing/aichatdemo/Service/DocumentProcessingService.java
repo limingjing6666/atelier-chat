@@ -145,7 +145,7 @@ public class DocumentProcessingService {
      * 目前支持：.txt, .md, .java, .py, .json, .xml, .yaml, .yml, .csv
      * 未来可以引入 Apache Tika 支持 PDF/Word。
      */
-    private String extractText(String fileName, InputStream inputStream) {
+    public String extractText(String fileName, InputStream inputStream) {
         String lowerName = fileName.toLowerCase();
 
         // 纯文本类文件：直接读取

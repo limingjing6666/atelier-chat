@@ -57,22 +57,16 @@ public class AiConfig {
 
     @Bean
     public ContentRetriever contentRetriever(
-            @Qualifier("memoryStore") EmbeddingStore<TextSegment> store,
+            @Qualifier("knowledgeStore") EmbeddingStore<TextSegment> store,
             EmbeddingModel model
     ){
-
         return EmbeddingStoreContentRetriever.builder()
-
                 .embeddingStore(store)
-
                 .embeddingModel(model)
-
+                .dynamicFilter(query -> dev.langchain4j.store.embedding.filter.MetadataFilterBuilder.metadataKey("userName").isEqualTo(codes.limingjing.aichatdemo.Common.BaseContext.getCurrentUserName()))
                 .maxResults(3)
-
                 .minScore(0.3)
-
                 .build();
-
     }
 
     @Bean(name = "aiProfileExecutor")

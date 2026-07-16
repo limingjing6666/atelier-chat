@@ -7,9 +7,11 @@ import codes.limingjing.aichatdemo.Service.ChatSessionService;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -42,6 +44,7 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/v1/api/sessions")
+@Slf4j
 public class SessionController {
 
     @Autowired
@@ -167,8 +170,14 @@ public class SessionController {
                 }
                 entry.put("content", content);
             } else if (msg instanceof AiMessage aiMsg) {
-                entry.put("role", "ai");
-                entry.put("content", aiMsg.text());
+                if (aiMsg.text() != null && !aiMsg.text().trim().isEmpty()) {
+                    entry.put("role", "ai");
+                    entry.put("content", aiMsg.text());
+                } else {
+                    continue; // 跳过仅包含工具调用的无文本消息
+                }
+            } else {
+                continue; // 跳过 ToolExecutionResultMessage 等其他系统消息
             }
             result.add(entry);
         }
@@ -239,5 +248,29 @@ public class SessionController {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.ok(Map.of("success", true));
+    }
+
+    // ====================================================================
+    // 8. 上传会话专属附件
+    // ====================================================================
+    @Autowired
+    private codes.limingjing.aichatdemo.Service.SessionDocumentService sessionDocumentService;
+
+    @PostMapping("/{sessionId}/files")
+    public ResponseEntity<?> uploadSessionFile(@PathVariable("sessionId") String sessionId,
+                                               @RequestParam("file") MultipartFile file) {
+        String username = currentUsernameOrThrow();
+        ChatSession session = chatSessionService.getById(sessionId);
+        if (session == null || !username.equals(session.getUserName())) {
+            return ResponseEntity.status(403).body("无权操作此会话");
+        }
+
+        try {
+            codes.limingjing.aichatdemo.Pojo.SessionDocument doc = sessionDocumentService.processAndSave(sessionId, username, file);
+            return ResponseEntity.ok(doc);
+        } catch (Exception e) {
+            log.error("上传会话附件失败", e);
+            return ResponseEntity.badRequest().body("解析失败: " + e.getMessage());
+        }
     }
 }

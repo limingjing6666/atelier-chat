@@ -250,7 +250,7 @@ onUnmounted(() => {
             </svg>
             上传文档
           </button>
-          <input type="file" ref="fileInput" class="hidden-input" @change="onFileSelected" accept=".txt,.md,.java,.py,.json,.xml,.csv" />
+          <input type="file" ref="fileInput" class="hidden-input" @change="onFileSelected" accept=".txt,.md,.java,.py,.json,.xml,.csv,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" />
         </div>
 
         <div class="doc-list-container">

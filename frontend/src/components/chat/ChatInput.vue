@@ -3,8 +3,10 @@
  * ChatInput. Textarea + send/stop button with emoji/attachment actions.
  */
 import { ref, nextTick, onMounted } from 'vue';
+import { uploadSessionFile } from '@/api/sessions';
 
 const props = defineProps({
+  sessionId: { type: String, default: null },
   isStreaming: { type: Boolean, default: false },
   canSend: { type: Boolean, default: false }
 });
@@ -30,9 +32,14 @@ function onKeydown(e) {
 
 function submit() {
   const value = text.value.trim();
-  if (!value || props.isStreaming) return;
-  emit('send', value);
+  if ((!value && uploadedFiles.value.length === 0) || props.isStreaming) return;
+  
+  // 组装文件列表
+  const files = uploadedFiles.value.map(f => f.name);
+  emit('send', { text: value, files });
+  
   text.value = '';
+  uploadedFiles.value = [];
   nextTick(autoResize);
 }
 
@@ -43,6 +50,49 @@ function onClick() {
     submit();
   }
 }
+
+// ------------------- 文件上传相关 -------------------
+const fileInputRef = ref(null);
+const uploadedFiles = ref([]); // { name: string, status: 'uploading'|'done'|'error', id?: string }
+
+function triggerFileSelect() {
+  if (!props.sessionId) {
+    alert("请先创建或选择一个会话");
+    return;
+  }
+  fileInputRef.value?.click();
+}
+
+async function onFileSelected(e) {
+  const files = e.target.files;
+  if (!files || files.length === 0) return;
+  const file = files[0];
+  
+  if (file.size > 20 * 1024 * 1024) {
+    alert("文件大小不能超过 20MB");
+    e.target.value = '';
+    return;
+  }
+
+  const fileItem = { name: file.name, status: 'uploading' };
+  uploadedFiles.value.push(fileItem);
+  e.target.value = ''; // 选完清空
+
+  try {
+    const formData = new FormData();
+    formData.append("file", file);
+    const doc = await uploadSessionFile(props.sessionId, formData);
+    fileItem.status = 'done';
+    fileItem.id = doc.id;
+  } catch (err) {
+    console.error("上传失败:", err);
+    fileItem.status = 'error';
+    setTimeout(() => {
+      uploadedFiles.value = uploadedFiles.value.filter(f => f !== fileItem);
+    }, 3000);
+  }
+}
+// ----------------------------------------------------
 
 defineExpose({
   focus: () => taRef.value?.focus(),
@@ -60,6 +110,19 @@ onMounted(() => {
 
 <template>
   <div class="input-area">
+    <!-- 文件胶囊区域 -->
+    <div class="file-chips" v-if="uploadedFiles.length > 0">
+      <div v-for="(f, i) in uploadedFiles" :key="i" class="file-chip" :class="f.status">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px">
+          <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path>
+          <polyline points="13 2 13 9 20 9"></polyline>
+        </svg>
+        <span class="file-name">{{ f.name }}</span>
+        <span v-if="f.status === 'uploading'" class="loading-dot"></span>
+        <span v-if="f.status === 'error'" style="color: #ff4d4f; margin-left: 4px; font-size: 10px;">失败</span>
+      </div>
+    </div>
+    
     <div class="input-container">
       <div class="input-actions-left">
         <button class="action-btn" aria-label="Emoji">
@@ -70,11 +133,12 @@ onMounted(() => {
             <line x1="15" y1="9" x2="15.01" y2="9"></line>
           </svg>
         </button>
-        <button class="action-btn" aria-label="Attach file">
+        <button class="action-btn" aria-label="Attach file" @click="triggerFileSelect">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
           </svg>
         </button>
+        <input type="file" ref="fileInputRef" style="display: none" @change="onFileSelected" />
       </div>
 
       <textarea
@@ -119,7 +183,55 @@ onMounted(() => {
   background: transparent;
   flex-shrink: 0;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+}
+
+.file-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  max-width: 800px;
+  margin-bottom: 8px;
+}
+
+.file-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  font-size: 12px;
+  color: var(--fg);
+}
+.file-chip.uploading {
+  opacity: 0.7;
+}
+.file-chip.done {
+  border-color: var(--accent);
+  background: rgba(26, 115, 232, 0.1);
+}
+.file-name {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.loading-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--accent);
+  border-right-color: transparent;
+  border-radius: 50%;
+  margin-left: 6px;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
 .input-container {

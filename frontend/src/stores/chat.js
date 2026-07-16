@@ -31,9 +31,18 @@ export const useChatStore = defineStore('chat', () => {
     }));
   }
 
-  async function send(text) {
-    const prompt = text.trim();
-    if (!prompt || isStreaming.value) return;
+  async function send(payload) {
+    let prompt = "";
+    let files = [];
+    if (typeof payload === 'string') {
+      prompt = payload.trim();
+    } else if (payload && typeof payload === 'object') {
+      prompt = (payload.text || '').trim();
+      files = payload.files || [];
+    }
+
+    if (!prompt && files.length === 0) return;
+    if (isStreaming.value) return;
 
     let sid;
     try {
@@ -47,6 +56,7 @@ export const useChatStore = defineStore('chat', () => {
       id: Date.now(),
       role: 'user',
       content: prompt,
+      files: files, // 附带的文件信息
       streaming: false
     });
     messages.value.push(userMsg);
@@ -79,6 +89,12 @@ export const useChatStore = defineStore('chat', () => {
       aiMsg.streaming = false;
       isStreaming.value = false;
       abortController = null;
+      
+      // 移除因为纯工具调用或意外导致的空回复，防止产生幽灵空头像
+      if (!aiMsg.content || !aiMsg.content.trim()) {
+        const idx = messages.value.findIndex(m => m.id === aiMsg.id);
+        if (idx !== -1) messages.value.splice(idx, 1);
+      }
     }
   }
 
@@ -135,6 +151,15 @@ export const useChatStore = defineStore('chat', () => {
     isStreaming.value = false;
   }
 
+  function clearState() {
+    cancel();
+    error.value = null;
+    sessionId.value = null;
+    pendingSoulId.value = null;
+    messages.value = [];
+    localStorage.removeItem(ACTIVE_KEY);
+  }
+
   if (sessionId.value) {
     (async () => {
       try {
@@ -169,6 +194,7 @@ export const useChatStore = defineStore('chat', () => {
     switchSession,
     newSession,
     deleteCurrent,
-    cancel
+    cancel,
+    clearState
   };
 });

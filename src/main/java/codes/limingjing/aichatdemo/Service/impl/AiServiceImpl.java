@@ -108,28 +108,59 @@ public class AiServiceImpl implements AiService {
         List<Memo> memos = mongoTemplate.find(new Query(Criteria.where("userName").is(currentUsername)), Memo.class);
         String memoryText = memos.isEmpty() ? "暂无环境备忘录" : memos.stream().map(m -> "- " + m.getFact()).collect(Collectors.joining("\n"));
 
+        // 加载当前会话的文件 (小文件直接塞入Prompt，大文件提示使用检索工具)
+        List<codes.limingjing.aichatdemo.Pojo.SessionDocument> sessionDocs = 
+                mongoTemplate.find(new Query(Criteria.where("sessionId").is(sessionId)), codes.limingjing.aichatdemo.Pojo.SessionDocument.class);
+        StringBuilder fileContext = new StringBuilder();
+        boolean hasLargeFiles = false;
+        
+        if (!sessionDocs.isEmpty()) {
+            fileContext.append("--- 用户在当前对话中上传的文件 ---\n");
+            for (codes.limingjing.aichatdemo.Pojo.SessionDocument doc : sessionDocs) {
+                if (!doc.isLargeFile() && doc.getContent() != null) {
+                    fileContext.append(String.format("<file name=\"%s\">\n%s\n</file>\n", doc.getFileName(), doc.getContent()));
+                } else {
+                    hasLargeFiles = true;
+                    fileContext.append(String.format("- [大文件] %s (请使用 searchSessionFiles 工具进行检索)\n", doc.getFileName()));
+                }
+            }
+        }
+
         String systemMessage = soulContent + "\n\n"
                 + "【你的最高优先级任务】\n"
                 + "你是一个主动的观察者。在与用户聊天的过程中，只要用户无意中透露了关于他自己的事实（如姓名、偏好、习惯、开发语言等），或者透露了当前项目环境的事实，你必须立刻主动调用 `memory` 工具将这些事实存档，绝对不能等用户要求你去记！\n"
                 + "例如：用户说“我最讨厌写前端CSS了，太折磨人。”\n"
                 + "（你此时必须在回复前，主动调用 memory 工具，target=\"user\", action=\"add\", content=\"讨厌编写前端CSS\"）\n\n"
+                + fileContext.toString() + "\n"
                 + "--- 当前已存在的用户画像 (USER) ---\n"
                 + profileText + "\n\n"
                 + "--- 当前已存在的环境记忆 (MEMORY) ---\n"
                 + memoryText + "\n"
                 + "-----------------------------------\n"
+                + "【UI 渲染绝对指令】\n"
+                + "如果任何工具返回的结果中包含了类似 `[UI:xxx:xxx]` 的特殊标签（如时间、天气等组件），你必须在回复中【原封不动、一字不差】地输出该标签！绝对不要去解释或用自然语言复述它的内容！这是用于触发前端界面的核心指令。\n"
+                + "-----------------------------------\n"
                 + "注意：你的记忆总容量有限，如果收到字数超限的错误，请主动使用 replace 动作进行替换精简。";
 
         TokenStream tokenStream = separateChatAssistant.chat(sessionId, systemMessage, userMessage);
 
+        // 新增：标记客户端是否保持连接
+        java.util.concurrent.atomic.AtomicBoolean clientConnected = new java.util.concurrent.atomic.AtomicBoolean(true);
+
         tokenStream.onPartialResponse(token -> {
                     fullReply.append(token);
-                    try {
-                        // 用 JSON 对象包装 token，避免直接发 String 时 \n 破坏 SSE 结构
-                        // 且自动使用 UTF-8 编码，防止中文乱码。
-                        emitter.send(singletonMap("text", token), MediaType.APPLICATION_JSON);
-                    } catch (Exception e) {
-                        emitter.completeWithError(e);
+                    if (clientConnected.get()) {
+                        try {
+                            // 用 JSON 对象包装 token，避免直接发 String 时 \n 破坏 SSE 结构
+                            // 且自动使用 UTF-8 编码，防止中文乱码。
+                            emitter.send(singletonMap("text", token), MediaType.APPLICATION_JSON);
+                        } catch (Exception e) {
+                            // 核心修复：如果客户端断开连接（如刷新网页），不要抛出异常中断流！
+                            // 只需标记断开，停止发送，但让大模型继续把话在后台说完，确保记忆完整落库。
+                            clientConnected.set(false);
+                            log.warn("客户端已断开 SSE 连接 (如刷新网页)，转为后台静默生成，以保证记忆完整性。");
+                            // 移除 emitter.completeWithError(e);
+                        }
                     }
                 })
                 .beforeToolExecution(beforeToolExecution -> {

@@ -143,7 +143,7 @@ public class Tools {
     private static final ObjectMapper mapper = new ObjectMapper();
 
     @Tool("查询指定城市或区县的当前天气")
-    public String getWeather(@P("城市名称或区县名称，如：北京、杭州、余杭区") String location) {
+    public String getWeather(@P("城市或区县名称的拼音（必须全拼！）。比如查询信阳传 Xinyang，查询北京传 Beijing，切勿传中文！") String location) {
         try {
             String url = "https://api.weatherapi.com/v1/current.json"
                     + "?key=" + WEATHER_API_KEY
@@ -389,6 +389,55 @@ public class Tools {
         }
     }
 
+    /**
+     * 会话临时文件检索工具。
+     * 当用户上传了超大文件（长文），且大模型判断需要从此文件中获取信息时调用。
+     */
+    @Tool("从当前会话用户上传的超大临时文件中检索信息。当用户询问刚刚上传的大文件内容时，调用此工具检索。")
+    public String searchSessionFiles(
+            @ToolMemoryId String sessionId,
+            @P("与问题相关的语义查询，用自然语言描述") String query) {
+            
+        ChatSession session = chatSessionService.getById(sessionId);
+        if (session == null) {
+            return "会话不存在。";
+        }
+        
+        try {
+            Embedding queryEmbedding = embeddingModel.embed(query).content();
+
+            // 过滤条件：仅匹配当前 sessionId 且类型为 session_file 的片段
+            EmbeddingSearchRequest searchRequest = EmbeddingSearchRequest.builder()
+                    .queryEmbedding(queryEmbedding)
+                    .maxResults(5)
+                    .minScore(0.3)
+                    .filter(MetadataFilterBuilder.metadataKey("sessionId").isEqualTo(sessionId)
+                            .and(MetadataFilterBuilder.metadataKey("type").isEqualTo("session_file")))
+                    .build();
+
+            EmbeddingSearchResult<TextSegment> results = knowledgeStore.search(searchRequest);
+
+            if (results.matches().isEmpty()) {
+                return "在当前会话的上传文件中没有找到相关信息。";
+            }
+
+            StringBuilder sb = new StringBuilder("从上传的大文件中检索到以下相关片段：\n\n");
+            for (var match : results.matches()) {
+                TextSegment segment = match.embedded();
+                if (segment == null || segment.metadata() == null) continue;
+
+                String fileName = segment.metadata().getString("fileName");
+                sb.append("--- 来源: ").append(fileName != null ? fileName : "未知文件").append(" ---\n");
+                sb.append(segment.text()).append("\n\n");
+            }
+            return sb.toString();
+
+        } catch (Exception e) {
+            log.error("临时文件检索失败", e);
+            return "临时文件检索出错: " + e.getMessage();
+        }
+    }
+
 //    private String parseWeatherResponse(String json) throws Exception {
 //        JsonNode root = mapper.readTree(json);
 //
@@ -445,9 +494,13 @@ public class Tools {
 
 
 
-    @Tool("获取当前时间")
-    public String getNowTime(){
-        return LocalDateTime.now().toString();
+    @Tool("获取当前时间。当你需要回复用户当前时间时，你必须在回复中原样输出工具返回的特殊标记，不需要额外解释。")
+    public String getNowTime(@P("查询时间的地点，如果不指定则默认为 Beijing, China") String location) {
+        if (location == null || location.trim().isEmpty()) {
+            location = "Beijing, China";
+        }
+        String time = java.time.ZonedDateTime.now().format(java.time.format.DateTimeFormatter.ISO_OFFSET_DATE_TIME);
+        return String.format("请严格在回复中输出此标签（包含中括号）：[UI:Clock:%s|%s]", time, location);
     }
 
 

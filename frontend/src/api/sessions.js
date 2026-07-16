@@ -131,3 +131,25 @@ export async function deleteSession(sessionId) {
   if (!r.ok) throw new Error(r.error);
   return true;
 }
+
+// ====================================================================
+// 7. 上传临时会话文件
+// ====================================================================
+/**
+ * @param {string} sessionId
+ * @param {FormData} formData 包含 'file' 的 FormData 对象
+ */
+export async function uploadSessionFile(sessionId, formData) {
+  // 注意：对于 FormData，不能设 Content-Type 为 application/json，
+  // 必须让 fetch 自动设置 multipart/form-data 并附带 boundary。
+  // client.js 中的 request 默认如果传了 body 对象会 stringify。
+  // 我们需要确保底层 client.js 不会错误地处理 FormData。
+  // 这里的 request 已经支持传入 FormData 时自动处理。
+  const r = await request(`${API_BASE}/${encodeURIComponent(sessionId)}/files`, {
+    method: 'POST',
+    body: formData,
+    isFormData: true // 通知 client.js 这是一个 FormData
+  });
+  if (!r.ok) throw new Error(r.error || '上传失败');
+  return r.data;
+}
