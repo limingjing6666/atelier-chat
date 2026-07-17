@@ -249,11 +249,45 @@ function handleHtmlClick(e) {
   position: relative;
   display: flex;
   flex-direction: column;
-  background: #121214;
+  background: #121214; /* Super sleek dark mode */
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 0.75rem;
   overflow: hidden;
   margin: 0 0 1rem;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+}
+
+:deep(.code-block-header) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+:deep(.mac-dots) {
+  display: flex;
+  gap: 6px;
+}
+
+:deep(.mac-dots .dot) {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+:deep(.mac-dots .dot.red) { background: #ff5f56; border: 1px solid #e0443e; }
+:deep(.mac-dots .dot.yellow) { background: #ffbd2e; border: 1px solid #dea123; }
+:deep(.mac-dots .dot.green) { background: #27c93f; border: 1px solid #1aab29; }
+
+:deep(.code-lang) {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
 }
 
 :deep(.code-block-wrapper > pre) {

@@ -20,21 +20,41 @@ markedInstance.use({
       
       let html = `<pre><code class="hljs language-${language}">${highlighted}</code></pre>`;
       
+      // macOS style header
+      const headerHtml = `
+        <div class="code-block-header">
+          <div class="mac-dots">
+            <span class="dot red"></span>
+            <span class="dot yellow"></span>
+            <span class="dot green"></span>
+          </div>
+          <div class="code-lang">${lang || 'text'}</div>
+        </div>
+      `;
+
       // Inject Preview button for HTML-like languages
       if (lang === 'html' || lang === 'vue' || lang === 'react') {
         // Base64 encode the code to avoid breaking HTML attributes
         const b64Code = typeof window !== 'undefined' ? btoa(unescape(encodeURIComponent(token.text))) : '';
         html = `<div class="code-block-wrapper has-preview">
-                  ${html}
+                  ${headerHtml}
+                  <div class="code-block-body">
+                    ${html}
+                  </div>
                   <div class="preview-action-bar">
                     <button class="preview-html-btn" data-code="${b64Code}">
-                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px;"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-                      运行并预览网页
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px;"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                      Run & Preview Webpage
                     </button>
                   </div>
                 </div>`;
       } else {
-        html = `<div class="code-block-wrapper">${html}</div>`;
+        html = `<div class="code-block-wrapper">
+                  ${headerHtml}
+                  <div class="code-block-body">
+                    ${html}
+                  </div>
+                </div>`;
       }
       return html;
     },
