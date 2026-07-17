@@ -69,16 +69,16 @@ public class AiConfig {
                 .build();
     }
 
-    @Bean(name = "aiProfileExecutor")
-    public Executor aiProfileExecutor() {
-        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(10); // 核心线程数，保证能同时处理 10 个总结任务
-        executor.setMaxPoolSize(50);  // 最大线程数，高峰期可以扩容
-        executor.setQueueCapacity(100); // 队列容量
-        executor.setThreadNamePrefix("AI-Profile-");
-        executor.initialize();
-        return executor;
-    }
+//    @Bean(name = "aiProfileExecutor")
+//    public Executor aiProfileExecutor() {
+//        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+//        executor.setCorePoolSize(10); // 核心线程数，保证能同时处理 10 个总结任务
+//        executor.setMaxPoolSize(50);  // 最大线程数，高峰期可以扩容
+//        executor.setQueueCapacity(100); // 队列容量
+//        executor.setThreadNamePrefix("AI-Profile-");
+//        executor.initialize();
+//        return executor;
+//    }
     @Bean(name = "docProcessingExecutor")
     public Executor docProcessingExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();

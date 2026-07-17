@@ -15,11 +15,6 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 public class AiController {
 
 
-//    private ChatLanguageModel chatLanguageModel;
-//
-//    public Controller(ChatLanguageModel chatLanguageModel) {
-//        this.chatLanguageModel = chatLanguageModel;
-//    }
 
 
     @Autowired
