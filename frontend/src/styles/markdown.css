@@ -55,15 +55,18 @@
 
 /* --- Code blocks --- */
 .md pre {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  padding: 0.875rem 1rem;
-  margin: 0 0 0.875em;
+  background: #121214; /* Deep sleek dark */
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.75rem;
+  padding: 1rem 1.25rem;
+  margin: 0 0 1rem;
   overflow-x: auto;
   font-family: var(--font-mono);
   font-size: 0.85em;
-  line-height: 1.55;
+  line-height: 1.6;
+  /* Firefox */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
 }
 .md pre code {
   background: none;
@@ -73,10 +76,16 @@
   font-size: inherit;
 }
 
-/* Thin scrollbar inside code blocks */
-.md pre::-webkit-scrollbar { height: 6px; }
+/* Thin subtle scrollbar inside code blocks */
+.md pre::-webkit-scrollbar { height: 6px; width: 6px; }
 .md pre::-webkit-scrollbar-track { background: transparent; }
-.md pre::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.md pre::-webkit-scrollbar-thumb { 
+  background: rgba(255, 255, 255, 0.15); 
+  border-radius: 4px; 
+}
+.md pre::-webkit-scrollbar-thumb:hover { 
+  background: rgba(255, 255, 255, 0.25); 
+}
 
 /* --- Blockquote --- */
 .md blockquote {

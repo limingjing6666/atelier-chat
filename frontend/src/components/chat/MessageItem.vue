@@ -21,7 +21,7 @@ const props = defineProps({
   message: { type: Object, required: true }
 });
 
-defineEmits(['preview']);
+const emit = defineEmits(['preview']);
 
 // 核心：拦截与解析大模型下发的 Generative UI 占位符
 const parsedContent = computed(() => {
@@ -57,6 +57,22 @@ const renderedHtml = computed(() => {
 });
 
 const initial = computed(() => (props.message.role === 'user' ? 'L' : 'A'));
+
+function handleHtmlClick(e) {
+  // 如果点击的是 preview-html-btn 或其内部的 SVG/路径
+  const btn = e.target.closest('.preview-html-btn');
+  if (btn) {
+    const b64Code = btn.getAttribute('data-code');
+    if (b64Code) {
+      try {
+        const code = decodeURIComponent(escape(atob(b64Code)));
+        emit('preview', { type: 'html', content: code });
+      } catch (err) {
+        console.error('Failed to decode HTML payload', err);
+      }
+    }
+  }
+}
 </script>
 
 <template>
@@ -75,6 +91,7 @@ const initial = computed(() => (props.message.role === 'user' ? 'L' : 'A'));
         v-else-if="message.role === 'ai' && renderedHtml"
         class="md"
         v-html="renderedHtml"
+        @click="handleHtmlClick"
       ></div>
 
       <!-- 用户消息:纯文本(pre-wrap 保留换行) -->
@@ -226,5 +243,56 @@ const initial = computed(() => (props.message.role === 'user' ? 'L' : 'A'));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+:deep(.code-block-wrapper) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: #121214;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0.75rem;
+  overflow: hidden;
+  margin: 0 0 1rem;
+}
+
+:deep(.code-block-wrapper > pre) {
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+:deep(.preview-action-bar) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  background: rgba(255, 255, 255, 0.02);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+:deep(.preview-html-btn) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: rgba(220, 245, 117, 0.05);
+  color: var(--accent);
+  border: 1px solid rgba(220, 245, 117, 0.15);
+  padding: 0.35rem 0.8rem;
+  border-radius: 9999px; /* Pill shape */
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  margin-left: auto;
+}
+
+:deep(.preview-html-btn:hover) {
+  background: rgba(220, 245, 117, 0.15);
+  border-color: rgba(220, 245, 117, 0.5);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(220, 245, 117, 0.15);
 }
 </style>

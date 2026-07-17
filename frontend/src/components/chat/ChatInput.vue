@@ -302,7 +302,7 @@ onMounted(() => {
 
 .input-container {
   width: 100%;
-  max-width: 800px;
+  max-width: 980px;
   background: rgba(30, 30, 35, 0.6);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);

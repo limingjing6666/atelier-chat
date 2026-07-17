@@ -10,6 +10,7 @@ import BrandHeader from '@/components/layout/BrandHeader.vue';
 import MessageList from '@/components/chat/MessageList.vue';
 import ChatInput from '@/components/chat/ChatInput.vue';
 import DocxPreview from '@/components/chat/DocxPreview.vue';
+import HtmlPreview from '@/components/chat/HtmlPreview.vue';
 import { storeToRefs } from 'pinia';
 import { useChatStore } from '@/stores/chat';
 import { useAuthStore } from '@/stores/auth';
@@ -134,14 +135,23 @@ function onLogout() {
 }
 
 // ==========================================
-// Word 文档预览逻辑
+// 预览侧边栏逻辑 (Word & HTML)
 // ==========================================
-const previewUrl = ref(null);
 const isPreviewOpen = ref(false);
+const previewType = ref(null); // 'word' | 'html'
+const previewUrl = ref(null);
+const previewHtmlContent = ref(null);
 const isSidebarCollapsed = ref(false);
 
-function handlePreviewWord(url) {
-  previewUrl.value = url;
+function handlePreview(payload) {
+  if (typeof payload === 'string') {
+    // 兼容原先传 URL 的 Word 预览
+    previewType.value = 'word';
+    previewUrl.value = payload;
+  } else if (payload && payload.type === 'html') {
+    previewType.value = 'html';
+    previewHtmlContent.value = payload.content;
+  }
   isPreviewOpen.value = true;
 }
 
@@ -149,6 +159,8 @@ function closePreview() {
   isPreviewOpen.value = false;
   setTimeout(() => {
     previewUrl.value = null;
+    previewHtmlContent.value = null;
+    previewType.value = null;
   }, 300); // 等待动画结束
 }
 </script>
@@ -179,7 +191,7 @@ function closePreview() {
       <MessageList 
         :messages="messages" 
         @pick-prompt="(t) => inputRef?.setText(t)" 
-        @preview="handlePreviewWord"
+        @preview="handlePreview"
       />
 
       <ChatInput
@@ -194,10 +206,10 @@ function closePreview() {
       <div v-if="error" class="error-toast" role="status">{{ error }}</div>
     </main>
 
-    <!-- 右侧文档预览侧边栏 -->
+    <!-- 右侧文档/代码预览侧边栏 -->
     <aside :class="['preview-sidebar', { 'is-open': isPreviewOpen }]">
       <div class="preview-header">
-        <h3 class="preview-title">文档预览</h3>
+        <h3 class="preview-title">{{ previewType === 'html' ? 'Artifact 预览' : '文档预览' }}</h3>
         <button class="close-btn" @click="closePreview" title="关闭预览">
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -205,8 +217,15 @@ function closePreview() {
           </svg>
         </button>
       </div>
-      <div class="preview-content" v-if="previewUrl">
+      
+      <!-- Word 预览容器 -->
+      <div class="preview-content" v-if="previewType === 'word' && previewUrl">
         <DocxPreview :url="previewUrl" />
+      </div>
+
+      <!-- HTML 网页预览容器 -->
+      <div class="preview-content html-preview-wrapper" v-else-if="previewType === 'html' && previewHtmlContent">
+        <HtmlPreview :code="previewHtmlContent" />
       </div>
     </aside>
   </div>

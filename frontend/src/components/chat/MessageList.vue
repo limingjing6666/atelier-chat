@@ -92,7 +92,7 @@ onUnmounted(() => {
   padding: 2rem 1.75rem 1rem;
 }
 .chat-inner {
-  max-width: 760px;
+  max-width: 960px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;

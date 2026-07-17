@@ -1,32 +1,43 @@
-import { marked } from 'marked';
+import { Marked } from 'marked';
 import DOMPurify from 'dompurify';
-import { markedHighlight } from 'marked-highlight';
 import hljs from 'highlight.js';
 
 // =====================================================================
-// marked configuration (global, applied once)
+// Create a new Marked instance to avoid Vite HMR plugin pollution
 // =====================================================================
-marked.setOptions({
-  gfm: true,        // GitHub Flavored Markdown (tables, task lists, strikethrough)
-  breaks: true,     // Single \n becomes <br> (chat-friendly)
-  html: false,      // Raw HTML in source is escaped (defense in depth)
-  linkify: true     // Auto-detect bare URLs
+const markedInstance = new Marked({
+  gfm: true,        // GitHub Flavored Markdown
+  breaks: true,     // Single \n becomes <br>
+  html: false,      // Raw HTML in source is escaped
 });
 
-marked.use(markedHighlight({
-  langPrefix: 'hljs language-',
-  highlight(code, lang) {
-    const language = hljs.getLanguage(lang) ? lang : 'plaintext';
-    return hljs.highlight(code, { language }).value;
-  }
-}));
-
-// Force links to open safely in a new tab.
-// marked v14+ 的 Renderer.link() 签名变为单个 token 对象:
-//   link(token) 其中 token = { href, title, tokens, ... }
-// 不再是旧版的 link(href, title, text) 三参数形式。
-marked.use({
+markedInstance.use({
   renderer: {
+    code(token) {
+      const lang = (token.lang || '').toLowerCase();
+      const language = hljs.getLanguage(lang) ? lang : 'plaintext';
+      const highlighted = hljs.highlight(token.text, { language }).value;
+      
+      let html = `<pre><code class="hljs language-${language}">${highlighted}</code></pre>`;
+      
+      // Inject Preview button for HTML-like languages
+      if (lang === 'html' || lang === 'vue' || lang === 'react') {
+        // Base64 encode the code to avoid breaking HTML attributes
+        const b64Code = typeof window !== 'undefined' ? btoa(unescape(encodeURIComponent(token.text))) : '';
+        html = `<div class="code-block-wrapper has-preview">
+                  ${html}
+                  <div class="preview-action-bar">
+                    <button class="preview-html-btn" data-code="${b64Code}">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 4px;"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                      运行并预览网页
+                    </button>
+                  </div>
+                </div>`;
+      } else {
+        html = `<div class="code-block-wrapper">${html}</div>`;
+      }
+      return html;
+    },
     link(token) {
       // 用 this.parser.parseInline 把子 tokens 渲染成 HTML 文本
       const text = this.parser.parseInline(token.tokens);
@@ -46,10 +57,11 @@ export function renderMarkdown(text) {
   // Fix missing spaces after markdown headings (e.g. "###1. title" -> "### 1. title")
   // Common issue with LLM outputs where it forgets the space.
   const preprocessedText = text.replace(/^(#{1,6})(?=[^\s#])/gm, '$1 ');
-  const raw = marked.parse(preprocessedText);
+  const raw = markedInstance.parse(preprocessedText);
   return DOMPurify.sanitize(raw, {
-    USE_PROFILES: { html: true },
+    USE_PROFILES: { html: true, svg: true },
     ADD_TAGS: ['think'],
+    ADD_ATTR: ['data-code'],
     // Block dangerous URL schemes (javascript:, data:, vbscript:).
     // DOMPurify default already handles this; the explicit list is belt+suspenders.
     FORBID_ATTR: ['style', 'onerror', 'onload', 'onclick'],
