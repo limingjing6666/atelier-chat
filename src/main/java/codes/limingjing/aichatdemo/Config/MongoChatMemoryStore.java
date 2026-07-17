@@ -2,9 +2,9 @@ package codes.limingjing.aichatdemo.Config;
 
 
 import codes.limingjing.aichatdemo.Pojo.ChatMemoryDocument;
-import codes.limingjing.aichatdemo.Pojo.ChatMessageDocument;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.store.memory.chat.ChatMemoryStore;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -34,6 +34,7 @@ import java.util.List;
  * 每次 LangChain4j 需要存记忆，就调 updateMessages(memoryId, messages)。
  */
 @Component   // 注册成 Spring Bean，Spring 会自动注入 MongoTemplate
+@Slf4j
 public class MongoChatMemoryStore implements ChatMemoryStore {
 
     /** Spring Data MongoDB 的核心工具类，提供 CRUD 方法 */
@@ -63,7 +64,7 @@ public class MongoChatMemoryStore implements ChatMemoryStore {
         if (doc == null) {
             return new ArrayList<>();
         }
-
+        log.info("全量消息：{}\n",doc.toChatMessages());
         // 找到就还原成 LangChain4j 的消息列表
         return doc.toChatMessages();
     }

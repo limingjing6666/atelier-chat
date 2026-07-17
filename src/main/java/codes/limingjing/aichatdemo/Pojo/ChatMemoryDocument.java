@@ -1,10 +1,7 @@
 package codes.limingjing.aichatdemo.Pojo;
 
 
-import dev.langchain4j.data.message.AiMessage;
-import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.data.message.SystemMessage;
-import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.data.message.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -71,7 +68,18 @@ public class ChatMemoryDocument {
     public List<ChatMessage> toChatMessages() {
         // 优先使用新版的 JSON 解析（完美支持 ToolCall）
         if (messagesJson != null && !messagesJson.isEmpty()) {
-            return dev.langchain4j.data.message.ChatMessageDeserializer.messagesFromJson(messagesJson);
+            List<ChatMessage> parsed = new ArrayList<>(ChatMessageDeserializer.messagesFromJson(messagesJson));
+            // 过滤掉 JSON 中可能已经存在的脏数据（无文本且无工具调用的空 AiMessage）
+            parsed.removeIf(msg -> {
+                if (msg instanceof AiMessage) {
+                    AiMessage ai = (AiMessage) msg;
+                    boolean noText = ai.text() == null || ai.text().trim().isEmpty();
+                    boolean noToolCalls = ai.toolExecutionRequests() == null || ai.toolExecutionRequests().isEmpty();
+                    return noText && noToolCalls;
+                }
+                return false;
+            });
+            return parsed;
         }
 
         // 兜底兼容老版本手动解析逻辑
@@ -80,7 +88,7 @@ public class ChatMemoryDocument {
             return result;
         }
         for (ChatMessageDocument doc : messages) {
-            if (doc.getContent() == null || doc.getContent().isEmpty()) {
+            if (doc.getContent() == null || doc.getContent().trim().isEmpty()) {
                 continue;
             }
             switch (doc.getRole()) {
