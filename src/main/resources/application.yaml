@@ -53,3 +53,7 @@ qqemail:
     code: ""
 weather:
   api-key: ""
+
+github:
+  # GitHub Token 加密主密钥(AES-256,16/24/32 字节)。请改成你自己的随机字符串并妥善保管。
+  master-key: ""

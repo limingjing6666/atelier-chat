@@ -3,6 +3,7 @@ package codes.limingjing.aichatdemo.FunctionCall;
 import codes.limingjing.aichatdemo.Common.commonUtil;
 import codes.limingjing.aichatdemo.Pojo.*;
 import codes.limingjing.aichatdemo.Service.ChatSessionService;
+import codes.limingjing.aichatdemo.Service.GitHubService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vladsch.flexmark.docx.converter.DocxRenderer;
@@ -81,6 +82,9 @@ public class Tools {
     @Autowired
     @Qualifier("knowledgeStore")
     private EmbeddingStore<TextSegment> knowledgeStore;
+
+    @Autowired
+    private GitHubService gitHubService;
 
 
     @Tool(name = "searchByInternet",value = "联网搜索工具")
@@ -182,7 +186,7 @@ public class Tools {
      * 记忆管理工具（Hermes 范式）
      * 统一处理 add, replace, remove 操作，带有字符上限检测，强制AI自己做合并压缩。
      */
-    @Tool("管理长期记忆。当你听到用户透露新的个人喜好、项目背景或要求你记住某事时，必须主动调用此工具保存。如果超过字数上限，会返回错误，你需要用 replace 去精简记忆。")
+    @Tool("管理用户的profile和memory。当你听到用户透露新的个人喜好、项目背景或要求你记住某事时，必须主动调用此工具保存。如果超过字数上限，会返回错误，你需要用 replace 去精简记忆。")
     public String memory(@ToolMemoryId String sessionId,
                          @P("操作类型：'add'(新增), 'replace'(替换), 'remove'(删除)") String action,
                          @P("保存目标：'user'(用户个人档案/画像) 或 'memory'(项目/环境背景备忘录)") String target,
@@ -294,7 +298,7 @@ public class Tools {
      * 替代低效且容易数据串线的自动向量库，改为 AI 主动调用的正则搜索。
      */
     @Tool("跨会话历史记录搜索。当用户询问你们过去聊过什么，或者你需要回忆之前的聊天细节时，调用此工具搜索 MongoDB 中的历史记录。")
-    public String searchChatHistory(
+    public String session_Search(
             @ToolMemoryId String sessionId,
             @P("搜索关键词，需精炼以提高命中率") String keyword) {
 
@@ -548,10 +552,143 @@ public class Tools {
     }
 
 
+    // ==================== GitHub 管理工具集 ====================
+    // 用户需先在前端绑定 Fine-grained PAT。所有方法以当前登录用户身份执行。
 
+    @Tool("查询当前用户自己的 GitHub 资料(用户名、昵称、Bio、仓库数、关注者等)")
+    public String getMyGithubProfile(@ToolMemoryId String sessionId) {
+        String userName = chatSessionService.getById(sessionId).getUserName();
+        try {
+            return gitHubService.getMyProfile(userName);
+        } catch (Exception e) {
+            return gitHubService.friendlyError(userName, e);
+        }
+    }
 
+    @Tool("查询任意 GitHub 用户或组织的基本信息。当用户问起某个 GitHub 账号资料时调用。")
+    public String getGithubUserInfo(
+            @P("目标 GitHub 用户名或组织名(login),如 'torvalds' 或 'microsoft'") String login) {
+        // 用当前登录系统用户持有的 GitHub Token 去查别人
+        String userName = currentSystemUserName();
+        if (userName == null) return "未登录,无法调用 GitHub 工具。";
+        try {
+            return gitHubService.getUserInfo(userName, login);
+        } catch (Exception e) {
+            return gitHubService.friendlyError(userName, e);
+        }
+    }
 
+    @Tool("列出当前用户自己的 GitHub 仓库。当用户问'我有哪些仓库'时调用。")
+    public String listMyGithubRepositories(
+            @P("最多返回的仓库数量,默认 10") Integer limit) {
+        String userName = currentSystemUserName();
+        if (userName == null) return "未登录,无法调用 GitHub 工具。";
+        try {
+            return gitHubService.listMyRepositories(userName, limit == null || limit <= 0 ? 10 : Math.min(limit, 30));
+        } catch (Exception e) {
+            return gitHubService.friendlyError(userName, e);
+        }
+    }
 
+    @Tool("查看指定 GitHub 仓库的详细信息(stars、forks、issue 数、语言等)。")
+    public String getGithubRepositoryInfo(
+            @P("仓库全名,格式 'owner/repo',如 'langchain-ai/langchain'") String ownerSlashRepo) {
+        String userName = currentSystemUserName();
+        if (userName == null) return "未登录,无法调用 GitHub 工具。";
+        try {
+            return gitHubService.getRepositoryInfo(userName, ownerSlashRepo);
+        } catch (Exception e) {
+            return gitHubService.friendlyError(userName, e);
+        }
+    }
 
+    @Tool("列出指定仓库当前处于打开状态的 Issue。")
+    public String listGithubIssues(
+            @P("仓库全名,格式 'owner/repo'") String ownerSlashRepo,
+            @P("最多返回数量,默认 10") Integer limit) {
+        String userName = currentSystemUserName();
+        if (userName == null) return "未登录,无法调用 GitHub 工具。";
+        try {
+            return gitHubService.listIssues(userName, ownerSlashRepo, limit == null || limit <= 0 ? 10 : Math.min(limit, 30));
+        } catch (Exception e) {
+            return gitHubService.friendlyError(userName, e);
+        }
+    }
+
+    @Tool("在指定 GitHub 仓库创建一个新 Issue。需要用户有该仓库的写权限。")
+    public String createGithubIssue(
+            @P("仓库全名,格式 'owner/repo'") String ownerSlashRepo,
+            @P("Issue 标题") String title,
+            @P("Issue 正文,支持 Markdown") String body) {
+        String userName = currentSystemUserName();
+        if (userName == null) return "未登录,无法调用 GitHub 工具。";
+        try {
+            return gitHubService.createIssue(userName, ownerSlashRepo, title, body);
+        } catch (Exception e) {
+            return gitHubService.friendlyError(userName, e);
+        }
+    }
+
+    @Tool("给指定仓库的某个 Issue 添加评论。")
+    public String commentGithubIssue(
+            @P("仓库全名,格式 'owner/repo'") String ownerSlashRepo,
+            @P("Issue 编号(纯数字,如 123)") int issueNumber,
+            @P("评论内容,支持 Markdown") String body) {
+        String userName = currentSystemUserName();
+        if (userName == null) return "未登录,无法调用 GitHub 工具。";
+        try {
+            return gitHubService.commentIssue(userName, ownerSlashRepo, issueNumber, body);
+        } catch (Exception e) {
+            return gitHubService.friendlyError(userName, e);
+        }
+    }
+
+    @Tool("列出指定仓库当前处于打开状态的 Pull Request。")
+    public String listGithubPullRequests(
+            @P("仓库全名,格式 'owner/repo'") String ownerSlashRepo,
+            @P("最多返回数量,默认 10") Integer limit) {
+        String userName = currentSystemUserName();
+        if (userName == null) return "未登录,无法调用 GitHub 工具。";
+        try {
+            return gitHubService.listPullRequests(userName, ownerSlashRepo, limit == null || limit <= 0 ? 10 : Math.min(limit, 30));
+        } catch (Exception e) {
+            return gitHubService.friendlyError(userName, e);
+        }
+    }
+
+    @Tool("给指定仓库的某个 Pull Request 添加评论。")
+    public String commentGithubPullRequest(
+            @P("仓库全名,格式 'owner/repo'") String ownerSlashRepo,
+            @P("PR 编号(纯数字)") int prNumber,
+            @P("评论内容,支持 Markdown") String body) {
+        String userName = currentSystemUserName();
+        if (userName == null) return "未登录,无法调用 GitHub 工具。";
+        try {
+            return gitHubService.commentPullRequest(userName, ownerSlashRepo, prNumber, body);
+        } catch (Exception e) {
+            return gitHubService.friendlyError(userName, e);
+        }
+    }
+
+    @Tool("给指定的 GitHub 仓库点 Star。当用户说'帮我 star 这个仓库'时调用。")
+    public String starGithubRepository(
+            @P("仓库全名,格式 'owner/repo'") String ownerSlashRepo) {
+        String userName = currentSystemUserName();
+        if (userName == null) return "未登录,无法调用 GitHub 工具。";
+        try {
+            return gitHubService.starRepository(userName, ownerSlashRepo);
+        } catch (Exception e) {
+            return gitHubService.friendlyError(userName, e);
+        }
+    }
+
+    /** 从 ThreadLocal 取当前系统登录用户名(工具被 AI 调用时未必带 sessionId) */
+    private String currentSystemUserName() {
+        try {
+            return codes.limingjing.aichatdemo.Common.BaseContext.getCurrentUserName();
+        } catch (Exception e) {
+            return null;
+        }
+    }
 
 }

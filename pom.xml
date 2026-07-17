@@ -197,6 +197,13 @@
             <version>0.4</version>
         </dependency>
 
+        <!-- GitHub API for Java (kohsuke) - 用于 GitHub 仓库/Issue/PR/Star 等能力 -->
+        <dependency>
+            <groupId>org.kohsuke</groupId>
+            <artifactId>github-api</artifactId>
+            <version>1.327</version>
+        </dependency>
+
     </dependencies>
 
 
