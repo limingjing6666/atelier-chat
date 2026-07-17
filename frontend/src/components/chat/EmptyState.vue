@@ -6,6 +6,8 @@
  */
 import { PhSparkle, PhCode, PhLightbulb, PhPenNib } from '@phosphor-icons/vue';
 import SoulSelector from './SoulSelector.vue';
+import ShinyText from '@/components/ui/ShinyText.vue';
+import BlurText from '@/components/ui/BlurText.vue';
 
 const emit = defineEmits(['pick']);
 
@@ -43,9 +45,16 @@ function pick(p) {
 
 <template>
   <section class="empty">
-    <div class="tag">Atelier</div>
-    <h1>Begin <em>a thought</em>.</h1>
-    <p>Ask anything. Responses arrive as the model produces them, token by token.</p>
+    <div class="tag">
+      <ShinyText text="Atelier" :speed="3" />
+    </div>
+    <h1>
+      <BlurText text="Begin" :delay="60" animateBy="words" />
+      <em><BlurText text="a thought." :delay="80" animateBy="words" /></em>
+    </h1>
+    <p>
+      <BlurText text="Ask anything. Responses arrive as the model produces them, token by token." :delay="20" animateBy="words" />
+    </p>
     
     <SoulSelector />
 

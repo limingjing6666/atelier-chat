@@ -6,6 +6,7 @@ import { ref, nextTick, onMounted } from 'vue';
 import { uploadSessionFile } from '@/api/sessions';
 import EmojiPicker from 'vue3-emoji-picker';
 import 'vue3-emoji-picker/css';
+import StarBorder from '@/components/ui/StarBorder.vue';
 
 const props = defineProps({
   sessionId: { type: String, default: null },
@@ -148,7 +149,7 @@ onMounted(() => {
       </div>
     </div>
     
-    <div class="input-container">
+    <StarBorder as="div" class="input-container">
       <div class="input-actions-left" style="position: relative;">
         <div v-if="showEmoji" class="emoji-picker-overlay" @click="closeEmoji"></div>
         <div v-if="showEmoji" class="emoji-picker-container" @click.stop>
@@ -210,7 +211,7 @@ onMounted(() => {
           </svg>
         </button>
       </div>
-    </div>
+    </StarBorder>
   </div>
 </template>
 
@@ -303,21 +304,28 @@ onMounted(() => {
 .input-container {
   width: 100%;
   max-width: 980px;
-  background: rgba(30, 30, 35, 0.6);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  transition: box-shadow var(--t-base), transform 0.2s;
+  /* Override StarBorder default background to be transparent */
+  background: transparent !important;
+}
+
+:deep(.inner-content) {
   display: flex;
   align-items: flex-end;
   padding: 0.75rem 1rem;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-  transition: box-shadow var(--t-base), border-color var(--t-base);
+  background: rgba(30, 30, 35, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-radius: 15px; /* 1px smaller than outer to fit inside */
+  width: 100%;
+  height: 100%;
 }
 
 .input-container:focus-within {
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--accent);
-  border-color: rgba(220, 245, 117, 0.3);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(220, 245, 117, 0.1);
+  transform: translateY(-2px);
 }
 
 .input-actions-left {
