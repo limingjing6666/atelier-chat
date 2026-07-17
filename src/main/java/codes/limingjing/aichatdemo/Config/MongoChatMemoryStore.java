@@ -64,7 +64,7 @@ public class MongoChatMemoryStore implements ChatMemoryStore {
         if (doc == null) {
             return new ArrayList<>();
         }
-        log.info("全量消息：{}\n",doc.toChatMessages());
+//        log.info("全量消息：{}\n",doc.toChatMessages());
         // 找到就还原成 LangChain4j 的消息列表
         return doc.toChatMessages();
     }

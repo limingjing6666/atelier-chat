@@ -1,4 +1,4 @@
-package codes.limingjing.aichatdemo.Service;
+package codes.limingjing.aichatdemo.AiAssistant;
 
 import dev.langchain4j.service.*;
 import dev.langchain4j.service.spring.AiService;
@@ -9,7 +9,8 @@ import static dev.langchain4j.service.spring.AiServiceWiringMode.EXPLICIT;
         wiringMode = EXPLICIT,
         streamingChatModel = "openAiStreamingChatModel",
         chatMemoryProvider = "chatMemoryProvider",
-        tools = "tools"
+        tools = {"internetTools", "emailTools", "memoryTools",
+                 "knowledgeTools", "documentTools", "githubTools"}
 //        contentRetriever = "contentRetriever"
 )
 public interface SeparateChatAssistant {

@@ -10,7 +10,7 @@ import codes.limingjing.aichatdemo.Pojo.SessionDocument;
 import codes.limingjing.aichatdemo.Pojo.UserProfile;
 import codes.limingjing.aichatdemo.Service.AiService;
 import codes.limingjing.aichatdemo.Service.ChatSessionService;
-import codes.limingjing.aichatdemo.Service.SeparateChatAssistant;
+import codes.limingjing.aichatdemo.AiAssistant.SeparateChatAssistant;
 import codes.limingjing.aichatdemo.Service.SystemPromptBuilder;
 import dev.langchain4j.service.TokenStream;
 import lombok.extern.slf4j.Slf4j;
@@ -151,18 +151,18 @@ public class AiServiceImpl implements AiService {
                 soulContent = agentSoul.getContent();
             }
         }
-        log.info("soulContent:\n{}", soulContent);
+//        log.info("soulContent:\n{}", soulContent);
 
         // 加载 USER.md (画像)
         UserProfile profile = mongoTemplate.findById(currentUsername, UserProfile.class);
         String profileText = (profile != null && profile.getSummary() != null && !profile.getSummary().isBlank())
                 ? profile.getSummary() : "暂无用户画像信息";
-        log.info("profileText:{}", profileText);
+//        log.info("profileText:{}", profileText);
 
         // 加载 MEMORY.md (环境备忘录)
         List<Memo> memos = mongoTemplate.find(new Query(Criteria.where("userName").is(currentUsername)), Memo.class);
         String memoryText = memos.isEmpty() ? "暂无相关记忆" : memos.stream().map(m -> "- " + m.getFact()).collect(Collectors.joining("\n"));
-        log.info("memoryText:{}", memoryText);
+//        log.info("memoryText:{}", memoryText);
         // 加载当前会话的文件 (小文件直接塞入Prompt，大文件提示使用检索工具)
         List<SessionDocument> sessionDocs = mongoTemplate.find(new Query(Criteria.where("sessionId").is(session.getId())), SessionDocument.class);
         StringBuilder fileContext = new StringBuilder();
