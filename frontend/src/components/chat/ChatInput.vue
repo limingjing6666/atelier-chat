@@ -149,20 +149,22 @@ onMounted(() => {
       </div>
     </div>
     
-    <StarBorder as="div" class="input-container">
-      <div class="input-actions-left" style="position: relative;">
-        <div v-if="showEmoji" class="emoji-picker-overlay" @click="closeEmoji"></div>
-        <div v-if="showEmoji" class="emoji-picker-container" @click.stop>
-          <EmojiPicker 
-            :native="true" 
-            theme="dark" 
-            :disable-search="true" 
-            :disable-skin-tones="true" 
-            :hide-group-names="true" 
-            :hide-group-icons="false" 
-            @select="onSelectEmoji" 
-          />
-        </div>
+    <div class="input-wrapper">
+      <div v-show="showEmoji" class="emoji-picker-overlay" @click="closeEmoji"></div>
+      <div v-show="showEmoji" class="emoji-picker-container" @click.stop>
+        <EmojiPicker 
+          :native="true" 
+          theme="dark" 
+          :disable-search="true" 
+          :disable-skin-tones="true" 
+          :hide-group-names="true" 
+          :hide-group-icons="false" 
+          @select="onSelectEmoji" 
+        />
+      </div>
+
+      <StarBorder as="div" class="input-container">
+        <div class="input-actions-left">
         <button class="action-btn" aria-label="Emoji" @click.stop="showEmoji = !showEmoji">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="10"></circle>
@@ -212,6 +214,7 @@ onMounted(() => {
         </button>
       </div>
     </StarBorder>
+    </div>
   </div>
 </template>
 
@@ -225,6 +228,12 @@ onMounted(() => {
   align-items: center;
 }
 
+.input-wrapper {
+  position: relative;
+  width: 100%;
+  max-width: 980px;
+}
+
 .emoji-picker-overlay {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
@@ -233,9 +242,8 @@ onMounted(() => {
 
 .emoji-picker-container {
   position: absolute;
-  bottom: 100%;
+  bottom: calc(100% + 12px);
   left: 0;
-  margin-bottom: 12px;
   z-index: 100;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
   border-radius: 8px;
@@ -303,7 +311,6 @@ onMounted(() => {
 
 .input-container {
   width: 100%;
-  max-width: 980px;
   border-radius: 16px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
   transition: box-shadow var(--t-base), transform 0.2s;

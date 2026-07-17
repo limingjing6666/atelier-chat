@@ -4,37 +4,28 @@
  * Composes a quiet headline with clickable prompt starters so first-time
  * users have an on-ramp instead of a blank box.
  */
-import { PhSparkle, PhCode, PhLightbulb, PhPenNib } from '@phosphor-icons/vue';
+import { PhArrowRight } from '@phosphor-icons/vue';
 import SoulSelector from './SoulSelector.vue';
-import ShinyText from '@/components/ui/ShinyText.vue';
 import BlurText from '@/components/ui/BlurText.vue';
 
 const emit = defineEmits(['pick']);
 
 const prompts = [
   {
-    icon: PhSparkle,
-    label: 'Explain',
-    title: 'A complex topic',
-    text: 'Explain how neural networks learn. Use a concrete analogy and keep it under 200 words.'
+    title: '帮我排查一段代码 Bug',
+    text: '我有一段代码运行报错，帮我看看哪里出了问题。'
   },
   {
-    icon: PhCode,
-    label: 'Debug',
-    title: 'Tricky code',
-    text: 'Help me debug a function that returns the wrong value when given valid input.'
+    title: '头脑风暴几个酷炫的名字',
+    text: '我们打算开发一款极客风格的聊天工具，请给出几个比较酷炫的名字。'
   },
   {
-    icon: PhLightbulb,
-    label: 'Brainstorm',
-    title: 'Creative names',
-    text: 'Give me 5 distinct names for a developer productivity tool. Mix serious and playful.'
+    title: '写一封周报邮件',
+    text: '帮我草拟一封邮件，跟领导汇报这周前端 UI 的重构进度。'
   },
   {
-    icon: PhPenNib,
-    label: 'Draft',
-    title: 'A short email',
-    text: 'Draft a friendly but concise email to reschedule a meeting to next Wednesday afternoon.'
+    title: '用通俗的语言解释概念',
+    text: '用大白话解释一下前端路由的工作原理，最好带一点简单的比喻。'
   }
 ];
 
@@ -45,15 +36,11 @@ function pick(p) {
 
 <template>
   <section class="empty">
-    <div class="tag">
-      <ShinyText text="Atelier" :speed="3" />
-    </div>
     <h1>
-      <BlurText text="Begin" :delay="60" animateBy="words" />
-      <em><BlurText text="a thought." :delay="80" animateBy="words" /></em>
+      <BlurText text="今天想聊点什么？" :delay="40" animateBy="words" />
     </h1>
-    <p>
-      <BlurText text="Ask anything. Responses arrive as the model produces them, token by token." :delay="20" animateBy="words" />
+    <p class="subtitle">
+      随时提问，按需切换对话角色，或者直接从下方选择一个话题开始。
     </p>
     
     <SoulSelector />
@@ -66,13 +53,8 @@ function pick(p) {
         type="button"
         @click="pick(p)"
       >
-        <span class="starter-icon">
-          <component :is="p.icon" :size="18" weight="regular" />
-        </span>
-        <span class="starter-body">
-          <span class="starter-label">{{ p.label }}</span>
-          <span class="starter-title">{{ p.title }}</span>
-        </span>
+        <span class="starter-label">{{ p.title }}</span>
+        <PhArrowRight :size="14" class="arrow-icon" />
       </button>
     </div>
   </section>
@@ -84,115 +66,71 @@ function pick(p) {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  align-items: center;
   gap: 1rem;
   padding: 2rem 0;
-}
-
-.tag {
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--fg-subtle);
+  text-align: center;
 }
 
 h1 {
-  font-size: var(--fs-xl);
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 1.1;
-  color: #ffffff;
-  max-width: 16ch;
-  padding-bottom: 0.25rem;
-  text-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-}
-h1 em {
-  color: var(--accent);
-  font-style: italic;
+  font-size: 1.75rem;
   font-weight: 600;
-  text-shadow: 0 0 24px rgba(220, 245, 117, 0.5), 0 0 40px rgba(220, 245, 117, 0.2);
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  margin: 0;
 }
 
-p {
-  color: var(--fg-muted);
-  font-size: var(--fs-md);
-  line-height: 1.55;
-  max-width: 42ch;
-  margin-top: 0.25rem;
+.subtitle {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  max-width: 420px;
+  margin: 0.25rem 0 1rem;
 }
 
 .starters {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.625rem;
-  margin-top: 1.5rem;
-  max-width: 620px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  max-width: 600px;
 }
 
 .starter {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 1rem;
-  background: rgba(20, 20, 25, 0.5);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 12px;
-  text-align: left;
+  gap: 0.5rem;
+  padding: 0.6rem 1.2rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.75);
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  font-size: 0.85rem;
 }
+
 .starter:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
   border-color: rgba(220, 245, 117, 0.3);
-  background: rgba(30, 30, 35, 0.6);
-  transform: translateY(-2px) scale(1.02);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3), 0 0 20px rgba(220, 245, 117, 0.08);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
 }
-.starter:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.starter:active { transform: translateY(1px) scale(0.98); }
 
-.starter-icon {
-  display: inline-flex;
-  width: 34px;
-  height: 34px;
-  border-radius: 0.5rem;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg-elevated);
+.arrow-icon {
+  opacity: 0.5;
+  transition: transform 0.2s, opacity 0.2s;
+}
+
+.starter:hover .arrow-icon {
+  opacity: 1;
+  transform: translateX(2px);
   color: var(--accent);
-  flex-shrink: 0;
-}
-
-.starter-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.1875rem;
-  min-width: 0;
-}
-
-.starter-label {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--accent);
-  opacity: 0.9;
-  font-weight: 600;
-}
-
-.starter-title {
-  font-size: var(--fs-md);
-  font-weight: 600;
-  color: #ffffff;
-  letter-spacing: -0.01em;
 }
 
 @media (max-width: 640px) {
-  .starters { grid-template-columns: 1fr; }
   h1 { font-size: 1.875rem; }
 }
 </style>

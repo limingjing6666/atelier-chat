@@ -16,6 +16,7 @@ import { useRouter } from 'vue-router';
 import { listSessions } from '@/api/sessions';
 import SoulManagerModal from './SoulManagerModal.vue';
 import GithubManagerModal from './GithubManagerModal.vue';
+import LogoutConfirmModal from './LogoutConfirmModal.vue';
 
 const router = useRouter();
 
@@ -31,6 +32,7 @@ const loadError = ref(null);
 
 const showSoulModal = ref(false);
 const showGithubModal = ref(false);
+const showLogoutModal = ref(false);
 
 async function fetchSessions() {
   isLoading.value = true;
@@ -84,9 +86,12 @@ function onDelete(e, id) {
 }
 
 function onLogout() {
-  if (confirm('确定要退出登录吗？')) {
-    emit('logout');
-  }
+  showLogoutModal.value = true;
+}
+
+function confirmLogout() {
+  showLogoutModal.value = false;
+  emit('logout');
 }
 
 // 用户名首字母(中文取最后那个字),作为头像显示
@@ -169,27 +174,29 @@ const avatarLetter = computed(() => {
     </div>
 
     <div class="sidebar-footer">
-      <button class="manage-souls-btn" @click="router.push('/knowledge')">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-        </svg>
-        <span>知识库管理</span>
-      </button>
+      <div class="sidebar-footer-actions">
+        <button class="manage-souls-btn" @click="router.push('/knowledge')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+          </svg>
+          <span>知识库管理</span>
+        </button>
 
-      <button class="manage-souls-btn" @click="showSoulModal = true">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-          <circle cx="12" cy="7" r="4"></circle>
-        </svg>
-        <span>Manage Souls</span>
-      </button>
+        <button class="manage-souls-btn" @click="showSoulModal = true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+          <span>Manage Souls</span>
+        </button>
 
-      <button class="manage-souls-btn" @click="showGithubModal = true">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
-          <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.27-1.68-1.27-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.75 2.68 1.25 3.34.95.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.67 0-1.25.45-2.27 1.18-3.07-.12-.29-.51-1.46.11-3.04 0 0 .96-.31 3.15 1.17a10.9 10.9 0 0 1 5.74 0c2.19-1.48 3.15-1.17 3.15-1.17.62 1.58.23 2.75.11 3.04.73.8 1.18 1.82 1.18 3.07 0 4.4-2.69 5.38-5.25 5.66.41.36.78 1.05.78 2.12 0 1.53-.01 2.77-.01 3.15 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
-        </svg>
-        <span>GitHub 接入</span>
-      </button>
+        <button class="manage-souls-btn" @click="showGithubModal = true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.27-1.68-1.27-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.02 1.75 2.68 1.25 3.34.95.1-.74.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.67 0-1.25.45-2.27 1.18-3.07-.12-.29-.51-1.46.11-3.04 0 0 .96-.31 3.15 1.17a10.9 10.9 0 0 1 5.74 0c2.19-1.48 3.15-1.17 3.15-1.17.62 1.58.23 2.75.11 3.04.73.8 1.18 1.82 1.18 3.07 0 4.4-2.69 5.38-5.25 5.66.41.36.78 1.05.78 2.12 0 1.53-.01 2.77-.01 3.15 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/>
+          </svg>
+          <span>GitHub 接入</span>
+        </button>
+      </div>
 
       <div class="user-profile">
         <div class="avatar">{{ avatarLetter }}</div>
@@ -212,6 +219,7 @@ const avatarLetter = computed(() => {
     
     <SoulManagerModal v-if="showSoulModal" @close="showSoulModal = false" />
     <GithubManagerModal v-if="showGithubModal" @close="showGithubModal = false" />
+    <LogoutConfirmModal v-if="showLogoutModal" @close="showLogoutModal = false" @confirm="confirmLogout" />
   </aside>
 </template>
 
@@ -248,25 +256,40 @@ const avatarLetter = computed(() => {
   color: #fff;
 }
 
-.brand-name { letter-spacing: -0.02em; }
+.brand-name { 
+  letter-spacing: -0.04em;
+  background: linear-gradient(90deg, #fff, #a3a3a3);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 700;
+}
 
 .new-chat-btn {
   width: 100%;
   background: var(--accent);
-  color: var(--accent-fg);
-  border: none;
-  border-radius: var(--r-md);
-  padding: 0.75rem 1rem;
-  font-size: var(--fs-base);
-  font-weight: 500;
+  color: #000;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  padding: 0.8rem 1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
   cursor: pointer;
-  transition: opacity var(--t-fast);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 4px 16px rgba(220, 245, 117, 0.15);
 }
-.new-chat-btn:hover { opacity: 0.9; }
+.new-chat-btn:hover {
+  background: #e6ff7a;
+  box-shadow: 0 6px 20px rgba(220, 245, 117, 0.25);
+  transform: translateY(-1px);
+}
+.new-chat-btn:active {
+  transform: translateY(1px);
+}
 
 .sidebar-content {
   flex: 1;
@@ -323,16 +346,26 @@ const avatarLetter = computed(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.625rem 0.75rem;
-  border-radius: var(--r-md);
+  padding: 0.75rem;
+  border-radius: 10px;
   cursor: pointer;
-  color: rgba(255, 255, 255, 0.7);
-  transition: background var(--t-fast), color var(--t-fast);
-  margin-bottom: 0.125rem;
+  color: rgba(255, 255, 255, 0.75);
+  transition: all 0.25s ease;
+  margin-bottom: 0.25rem;
   gap: 0.5rem;
+  border: 1px solid transparent;
+  -webkit-font-smoothing: antialiased;
 }
-.chat-item:hover { background: rgba(255, 255, 255, 0.05); color: #ffffff; }
-.chat-item.active { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
+.chat-item:hover { 
+  background: rgba(255, 255, 255, 0.04); 
+  color: #ffffff; 
+}
+.chat-item.active { 
+  background: rgba(220, 245, 117, 0.08);
+  color: #ffffff;
+  border-color: rgba(220, 245, 117, 0.2);
+  box-shadow: inset 0 0 12px rgba(220, 245, 117, 0.05);
+}
 
 .chat-item-left {
   display: flex;
@@ -344,10 +377,14 @@ const avatarLetter = computed(() => {
 }
 
 .chat-title {
-  font-size: var(--fs-sm);
+  font-size: 0.85rem;
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.chat-item.active .chat-title {
+  font-weight: 600;
 }
 
 .chat-item-right {
@@ -359,9 +396,9 @@ const avatarLetter = computed(() => {
 
 .chat-time {
   font-size: 10px;
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.35);
 }
-.chat-time.active-text { color: var(--accent); }
+.chat-time.active-text { color: var(--accent); font-weight: 600; }
 
 .delete-btn {
   display: none;
@@ -377,35 +414,74 @@ const avatarLetter = computed(() => {
 .delete-btn:hover { color: #f87171; background: rgba(248, 113, 113, 0.1); }
 
 .sidebar-footer {
-  padding: 1rem;
-  border-top: 1px solid var(--border);
+  padding: 1.25rem 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  background: linear-gradient(180deg, transparent, rgba(0,0,0,0.2));
+}
+
+.sidebar-footer-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.manage-souls-btn {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.7);
+  padding: 0.75rem;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.manage-souls-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.15);
+  transform: translateY(-1px);
+}
+.manage-souls-btn:active {
+  transform: translateY(1px);
 }
 
 .user-profile {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
-  padding: 0.5rem;
-  border-radius: var(--r-md);
+  gap: 0.75rem;
+  padding: 0.75rem;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
 .avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--accent-fg);
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--accent), #b4d330);
+  color: #000;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 600;
-  font-size: 12px;
+  font-weight: 700;
+  font-size: 14px;
   flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(220, 245, 117, 0.3);
 }
 
 .username {
-  font-size: var(--fs-sm);
-  color: var(--fg);
+  font-size: 0.9rem;
+  color: #fff;
+  font-weight: 500;
   flex: 1;
   white-space: nowrap;
   overflow: hidden;
@@ -413,48 +489,26 @@ const avatarLetter = computed(() => {
 }
 
 .logout-btn {
-  background: transparent;
-  border: none;
-  color: var(--fg-subtle);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.6);
   cursor: pointer;
-  padding: 0.375rem;
-  border-radius: var(--r-sm);
+  padding: 0.4rem;
+  border-radius: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: color var(--t-fast), background var(--t-fast);
+  transition: all 0.25s;
 }
 
 .logout-btn:hover {
   color: #f87171;
   background: rgba(248, 113, 113, 0.1);
+  border-color: rgba(248, 113, 113, 0.2);
 }
 
 .logout-btn svg {
   width: 14px;
   height: 14px;
-}
-
-.manage-souls-btn {
-  width: 100%;
-  background: transparent;
-  border: 1px solid var(--border);
-  color: var(--fg-muted);
-  padding: 0.625rem;
-  border-radius: var(--r-md);
-  margin-bottom: 0.75rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  cursor: pointer;
-  transition: all var(--t-fast);
-}
-.manage-souls-btn:hover {
-  background: var(--bg-elevated);
-  color: var(--fg);
-  border-color: var(--border-strong);
 }
 </style>

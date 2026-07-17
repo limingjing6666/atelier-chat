@@ -3,7 +3,7 @@ package codes.limingjing.aichatdemo.Common;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-public class commonUtil {
+public class CommonUtil {
 
     private static final ObjectMapper mapper = new ObjectMapper();
     public static String parseWeatherResponse(String json) throws Exception {

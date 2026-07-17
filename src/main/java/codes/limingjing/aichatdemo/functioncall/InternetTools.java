@@ -1,6 +1,6 @@
 package codes.limingjing.aichatdemo.functioncall;
 
-import codes.limingjing.aichatdemo.Common.commonUtil;
+import codes.limingjing.aichatdemo.Common.CommonUtil;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.agent.tool.P;
@@ -81,7 +81,7 @@ public class InternetTools {
                 return "查询失败：" + errorMsg;
             }
 
-            return commonUtil.parseWeatherResponse(body);
+            return CommonUtil.parseWeatherResponse(body);
 
         } catch (Exception e) {
             return "查询失败：" + e.getMessage();
