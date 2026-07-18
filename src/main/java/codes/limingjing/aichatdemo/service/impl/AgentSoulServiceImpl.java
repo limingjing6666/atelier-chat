@@ -15,8 +15,6 @@ import java.util.List;
 @Service
 public class AgentSoulServiceImpl implements AgentSoulService {
 
-    private static final String COLLECTION = "agent_souls";
-
     @Autowired
     private MongoTemplate mongoTemplate;
 
@@ -29,19 +27,19 @@ public class AgentSoulServiceImpl implements AgentSoulService {
         soul.setCreateTime(new Date());
         soul.setUpdateTime(new Date());
 
-        return mongoTemplate.insert(soul, COLLECTION);
+        return mongoTemplate.insert(soul);
     }
 
     @Override
     public List<AgentSoul> listByUser(String username) {
         Query query = Query.query(Criteria.where("userName").is(username));
-        return mongoTemplate.find(query, AgentSoul.class, COLLECTION);
+        return mongoTemplate.find(query, AgentSoul.class);
     }
 
     @Override
     public AgentSoul getById(String id) {
         Query query = Query.query(Criteria.where("_id").is(id));
-        return mongoTemplate.findOne(query, AgentSoul.class, COLLECTION);
+        return mongoTemplate.findOne(query, AgentSoul.class);
     }
 
     @Override
@@ -52,12 +50,12 @@ public class AgentSoulServiceImpl implements AgentSoulService {
         if (content != null) update.set("content", content);
         update.set("updateTime", new Date());
 
-        mongoTemplate.updateFirst(query, update, AgentSoul.class, COLLECTION);
+        mongoTemplate.updateFirst(query, update, AgentSoul.class);
     }
 
     @Override
     public boolean delete(String id) {
         Query query = Query.query(Criteria.where("_id").is(id));
-        return mongoTemplate.remove(query, AgentSoul.class, COLLECTION).getDeletedCount() > 0;
+        return mongoTemplate.remove(query, AgentSoul.class).getDeletedCount() > 0;
     }
 }

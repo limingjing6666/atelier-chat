@@ -15,6 +15,7 @@ import codes.limingjing.aichatdemo.service.SystemPromptBuilder;
 import dev.langchain4j.service.TokenStream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -44,13 +45,16 @@ public class AiServiceImpl implements AiService {
     @Autowired
     private SystemPromptBuilder systemPromptBuilder;
 
+    @Value("${ai.sse-timeout-ms}")
+    private long sseTimeoutMs;
+
     /** 会话级系统提示词快照缓存：sessionId → 冻结的 systemMessage */
     private final ConcurrentHashMap<String, String> promptSnapshotCache = new ConcurrentHashMap<>();
 
     @Override
     public SseEmitter aiChat(String sessionId, String userMessage) {
-        // 设置 5 分钟超时，避免长连接泄露
-        SseEmitter emitter = new SseEmitter(300_000L);
+        // SSE 超时(默认 5 分钟,可通过 yml 配置),避免长连接泄露
+        SseEmitter emitter = new SseEmitter(sseTimeoutMs);
         emitter.onTimeout(emitter::complete);
 
         // 防御：sessionId 不存在直接报错，避免静默失败

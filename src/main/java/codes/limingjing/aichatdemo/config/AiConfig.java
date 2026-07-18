@@ -63,11 +63,14 @@ public class AiConfig {
 //        return executor;
 //    }
     @Bean(name = "docProcessingExecutor")
-    public Executor docProcessingExecutor() {
+    public Executor docProcessingExecutor(
+            @Value("${doc-processing.executor.core-pool-size}") int corePoolSize,
+            @Value("${doc-processing.executor.max-pool-size}") int maxPoolSize,
+            @Value("${doc-processing.executor.queue-capacity}") int queueCapacity) {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(3);
-        executor.setMaxPoolSize(10);
-        executor.setQueueCapacity(50);
+        executor.setCorePoolSize(corePoolSize);
+        executor.setMaxPoolSize(maxPoolSize);
+        executor.setQueueCapacity(queueCapacity);
         executor.setThreadNamePrefix("Doc-Process-");
         executor.initialize();
         return executor;

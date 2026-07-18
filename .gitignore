@@ -105,3 +105,4 @@ ehthumbs_vista.db
 # -------------------- Agent / 工具配置 --------------------
 .claude/
 .trae/
+.playwright-mcp/
