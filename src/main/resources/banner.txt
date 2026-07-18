@@ -1,0 +1,9 @@
+${AnsiColor.BRIGHT_YELLOW}              ▄▄              ${AnsiColor.BRIGHT_BLUE}
+${AnsiColor.BRIGHT_YELLOW}             ████             ${AnsiColor.BRIGHT_BLUE}        _       _ _
+${AnsiColor.BRIGHT_YELLOW}       ▄▄▄▄▄██████▄▄▄▄▄       ${AnsiColor.BRIGHT_BLUE}  __ _| |_ ___| (_) ___ _ __
+${AnsiColor.BRIGHT_YELLOW}       ▀▀▀▀▀██████▀▀▀▀▀       ${AnsiColor.BRIGHT_BLUE} / _` | __/ _ \ | |/ _ \ '__|
+${AnsiColor.BRIGHT_YELLOW}             ████             ${AnsiColor.BRIGHT_BLUE}| (_| | ||  __/ | |  __/ |
+${AnsiColor.BRIGHT_YELLOW}              ▀▀              ${AnsiColor.BRIGHT_BLUE} \__,_|\__\___|_|_|\___|_|
+
+${AnsiColor.BRIGHT_BLACK}:: Atelier Backend API ::${AnsiColor.DEFAULT}           (v${application.version})
+${AnsiColor.BRIGHT_BLACK}:: Spring Boot ::${AnsiColor.DEFAULT}                   (v${spring-boot.version})
