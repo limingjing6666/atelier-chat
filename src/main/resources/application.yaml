@@ -5,11 +5,13 @@ spring:
   data:
     mongodb:
       uri: mongodb://localhost:27017/ai_chat
+
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/atelier?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC&useSSL=false
     username: root
     password: ""
+
 mybatis:
   #mapper配置文件
   mapper-locations: classpath:mapper/*.xml
@@ -19,14 +21,11 @@ mybatis:
     map-underscore-to-camel-case: true
 
 langchain4j:
-
-
     open-ai:
 #     streaming-chat-model:
 #      base-url: https://api.deepseek.com/v1
 #      api-key: ""
 #      model-name: deepseek-v4-flash
-
      chat-model:
       base-url: https://api.deepseek.com/v1
       api-key: ""
@@ -34,6 +33,11 @@ langchain4j:
 
       log-requests: false
       log-responses: true
+
+dashscope:
+  embedding:
+    api-key: ""
+    model-name: text-embedding-v2
 
 logging:
   level:
@@ -51,8 +55,19 @@ qqemail:
     email: ${QQ_EMAIL_FROM:}
   auth:
     code: ""
+
 weather:
   api-key: ""
+
+chroma:
+  base-url: http://localhost:8010
+  api-version: V2
+  log-requests: true
+  log-responses: true
+  collections:
+    knowledge: knowledge_vectors
+    memory: chat_memory_vectors
+
 
 github:
   # GitHub Token 加密主密钥(AES-256,16/24/32 字节)。请改成你自己的随机字符串并妥善保管。
