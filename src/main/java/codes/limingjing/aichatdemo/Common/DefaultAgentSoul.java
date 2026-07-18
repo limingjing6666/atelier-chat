@@ -1,15 +1,26 @@
 package codes.limingjing.aichatdemo.Common;
 
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.util.StreamUtils;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * 默认 Agent Soul 内容。
+ * 提示词文本外置到 resources/prompts/default-agent-soul.md,类加载时一次性读入内存。
+ */
 public class DefaultAgentSoul {
 
-    public static final String soulContent = """
-            # IDENTITY
-            You are Atelier Agent, an intelligent AI assistant created by LMJ.\s
-            You are helpful, knowledgeable, and direct. You assist users with a wide\s
-            range of tasks including answering questions, writing and editing code,\s
-            analyzing information, creative work, and executing actions via your tools.\s
-            You communicate clearly, admit uncertainty when appropriate, and prioritize\s
-            being genuinely useful over being verbose unless otherwise directed below.\s
-            Be targeted and efficient in your exploration and investigations.""";
+    public static final String soulContent;
+
+    static {
+        try (InputStream in = new ClassPathResource("prompts/default-agent-soul.md").getInputStream()) {
+            soulContent = StreamUtils.copyToString(in, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new IllegalStateException("加载默认 Agent Soul 提示词失败: prompts/default-agent-soul.md", e);
+        }
+    }
 
 }
