@@ -41,9 +41,6 @@ public class MongoChatMemoryStore implements ChatMemoryStore {
     @Autowired
     private MongoTemplate mongoTemplate;
 
-    /** MongoDB 集合名，对应 @Document(collection = "chat_memories") */
-    private static final String COLLECTION = "chat_memories";
-
     /**
      * 根据 memoryId 读取一段对话的全部历史消息。
      *
@@ -58,7 +55,7 @@ public class MongoChatMemoryStore implements ChatMemoryStore {
         Query query = Query.query(Criteria.where("_id").is(memoryId.toString()));
 
         // 从 chat_memories 集合里查一条记录，转成 ChatMemoryDocument
-        ChatMemoryDocument doc = mongoTemplate.findOne(query, ChatMemoryDocument.class, COLLECTION);
+        ChatMemoryDocument doc = mongoTemplate.findOne(query, ChatMemoryDocument.class);
 
         // 没找到就返回空列表
         if (doc == null) {
@@ -94,7 +91,7 @@ public class MongoChatMemoryStore implements ChatMemoryStore {
                 .set("messagesJson", messagesJson);
 
         // upsert = 不存在就插入，存在就更新
-        mongoTemplate.upsert(query, update, ChatMemoryDocument.class, COLLECTION);
+        mongoTemplate.upsert(query, update, ChatMemoryDocument.class);
     }
 
     /**
@@ -108,6 +105,6 @@ public class MongoChatMemoryStore implements ChatMemoryStore {
     @Override
     public void deleteMessages(Object memoryId) {
         Query query = Query.query(Criteria.where("_id").is(memoryId.toString()));
-        mongoTemplate.remove(query, ChatMemoryDocument.class, COLLECTION);
+        mongoTemplate.remove(query, ChatMemoryDocument.class);
     }
 }

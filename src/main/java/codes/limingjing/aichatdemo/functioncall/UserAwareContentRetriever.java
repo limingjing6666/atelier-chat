@@ -14,6 +14,7 @@ import dev.langchain4j.store.embedding.filter.MetadataFilterBuilder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.stereotype.Component;
 
@@ -39,6 +40,11 @@ public class UserAwareContentRetriever implements ContentRetriever {
     private final MongoTemplate mongoTemplate;
     private final ToolSessionResolver sessionResolver;
 
+    @Value("${rag.search.max-results}")
+    private int maxResults;
+    @Value("${rag.search.min-score}")
+    private double minScore;
+
     @Override
     public List<Content> retrieve(Query query) {
         // 1. 从 LangChain4j 的 Query 拿 chatMemoryId(即 @MemoryId sessionId)
@@ -63,8 +69,8 @@ public class UserAwareContentRetriever implements ContentRetriever {
             // 4. 子块检索:按 userName 过滤(多用户隔离)
             EmbeddingSearchRequest searchRequest = EmbeddingSearchRequest.builder()
                     .queryEmbedding(queryEmbedding)
-                    .maxResults(3)
-                    .minScore(0.3)
+                    .maxResults(maxResults)
+                    .minScore(minScore)
                     .filter(MetadataFilterBuilder.metadataKey("userName").isEqualTo(userName))
                     .build();
 

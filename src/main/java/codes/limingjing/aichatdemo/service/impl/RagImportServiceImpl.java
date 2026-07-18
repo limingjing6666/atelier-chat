@@ -12,6 +12,7 @@ import dev.langchain4j.store.embedding.EmbeddingStoreIngestor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -29,6 +30,11 @@ public class RagImportServiceImpl implements RagImportService {
     @Autowired
     @Qualifier("knowledgeStore")
     private  EmbeddingStore<TextSegment> embeddingStore;
+
+    @Value("${doc-processing.chunk.rag-import-size}")
+    private int ragImportChunkSize;
+    @Value("${doc-processing.chunk.rag-import-overlap}")
+    private int ragImportChunkOverlap;
 
 
     @Override
@@ -52,7 +58,7 @@ public class RagImportServiceImpl implements RagImportService {
 
         EmbeddingStoreIngestor ingestor =
                 EmbeddingStoreIngestor.builder()
-                        .documentSplitter(new DocumentByLineSplitter(200,50))
+                        .documentSplitter(new DocumentByLineSplitter(ragImportChunkSize, ragImportChunkOverlap))
 
                         .embeddingModel(embeddingModel)
 

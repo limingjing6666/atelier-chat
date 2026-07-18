@@ -9,6 +9,7 @@ import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.agent.tool.ToolMemoryId;
 import dev.langchain4j.data.message.ChatMessage;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -29,11 +30,22 @@ public class MemoryTools {
     @Autowired
     private ToolSessionResolver sessionResolver;
 
+    @Value("${rag.search.history-limit}")
+    private int historyLimit;
+
     /**
      * 记忆管理工具(Hermes 范式)
      * 统一处理 add, replace, remove 操作,带有字符上限检测,强制 AI 自己做合并压缩。
      */
-    @Tool("管理用户的profile和memory。当你听到用户透露新的个人喜好、项目背景或要求你记住某事时，必须主动调用此工具保存。如果超过字数上限，会返回错误，你需要用 replace 去精简记忆。")
+    @Tool("管理用户的长期记忆，分为两类：'user'（用户个人画像/喜好/背景）和 'memory'（项目/环境备忘录）。" +
+          "何时调用：(1) 用户透露新的个人喜好、项目背景、技术栈、家庭情况等；(2) 用户明确说'记住...'、'以后...'；(3) 用户纠正之前的画像信息。" +
+          "何时不调用：(1) 闲聊中的临时信息（如'今天心情不好'）；(2) 用户只是问问题没透露新信息；(3) 单次对话上下文内的临时记忆（用 session_Search 检索历史）。" +
+          "参数 action：'add'（新增）、'replace'（替换，需 oldText）、'remove'（删除，需 oldText）。" +
+          "参数 target：'user'（上限 500 字符）或 'memory'（上限 1000 字符，多条累加）。" +
+          "参数 content：精炼的记忆条目，不要原样复述用户长段话。" +
+          "参数 oldText：仅 replace/remove 时需要，必须是当前记忆中存在的唯一子串。" +
+          "返回：成功返回操作成功提示；失败返回 '错误：...' 字符串（含当前内容供你参考）。" +
+          "失败处理：若返回超字数错误，必须用 'replace' 操作合并/精简旧记忆，不要直接放弃。")
     public String memory(@ToolMemoryId String sessionId,
                          @P("操作类型：'add'(新增), 'replace'(替换), 'remove'(删除)") String action,
                          @P("保存目标：'user'(用户个人档案/画像) 或 'memory'(项目/环境背景备忘录)") String target,
@@ -139,7 +151,12 @@ public class MemoryTools {
      * 跨会话历史记录搜索工具
      * 替代低效且容易数据串线的自动向量库,改为 AI 主动调用的正则搜索。
      */
-    @Tool("跨会话历史记录搜索。当用户询问你们过去聊过什么，或者你需要回忆之前的聊天细节时，调用此工具搜索 MongoDB 中的历史记录。")
+    @Tool("跨会话历史记录搜索：在当前用户的所有历史对话中按关键词检索。" +
+          "何时调用：(1) 用户问'我们之前聊过XX吗'、'你记得我提过的...'；(2) 你需要回忆用户在其他会话透露过的信息以提供更贴合的回复。" +
+          "何时不调用：(1) 当前会话内的上下文（直接看历史消息即可）；(2) 用户问的是知识库文档内容（用检索工具）；(3) 通用常识问题。" +
+          "参数 keyword：精炼的关键词，避免过长的句子，以提高正则匹配命中率。" +
+          "返回：匹配的历史对话片段（含消息类型标签）；无匹配返回 '没有找到...' 提示。" +
+          "失败处理：若返回无匹配，告知用户'未在历史记录中找到相关内容'，不要编造历史。")
     public String session_Search(
             @ToolMemoryId String sessionId,
             @P("搜索关键词，需精炼以提高命中率") String keyword) {
@@ -156,7 +173,7 @@ public class MemoryTools {
         // 2. 在 ChatMemoryDocument 中搜索
         Query query = new Query();
         query.addCriteria(Criteria.where("_id").in(sessionIds).and("messagesJson").regex(keyword, "i"));
-        query.limit(5);
+        query.limit(historyLimit);
 
         List<ChatMemoryDocument> memoryDocs = mongoTemplate.find(query, ChatMemoryDocument.class);
 

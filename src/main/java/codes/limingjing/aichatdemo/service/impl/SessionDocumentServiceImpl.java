@@ -11,6 +11,7 @@ import dev.langchain4j.store.embedding.EmbeddingStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
@@ -38,8 +39,12 @@ public class SessionDocumentServiceImpl implements SessionDocumentService {
     @Autowired
     private EmbeddingModel embeddingModel;
 
-    // 长文阈值（字符数），超过此值则执行 Chunking 放入向量库，否则直接注入 Prompt
-    private static final int LARGE_FILE_THRESHOLD = 15000;
+    @Value("${doc-processing.chunk.session-size}")
+    private int sessionChunkSize;
+    @Value("${doc-processing.chunk.session-overlap}")
+    private int sessionChunkOverlap;
+    @Value("${doc-processing.chunk.large-file-threshold}")
+    private int largeFileThreshold;
 
     @Override
     public SessionDocument processAndSave(String sessionId, String userName, MultipartFile file) throws Exception {
@@ -62,7 +67,7 @@ public class SessionDocumentServiceImpl implements SessionDocumentService {
         doc.setCreateTime(new Date());
 
         // 2. 长短文分级处理
-        if (rawText.length() < LARGE_FILE_THRESHOLD) {
+        if (rawText.length() < largeFileThreshold) {
             // 短文：直接存储，后续直接拼接在 Prompt 中
             doc.setContent(rawText);
             doc.setLargeFile(false);
@@ -74,7 +79,7 @@ public class SessionDocumentServiceImpl implements SessionDocumentService {
             
             Document document = Document.from(rawText);
             // 简单切分即可，对于会话文件我们不用像全局知识库那样父子块分离，直接切 500 即可
-            List<TextSegment> segments = DocumentSplitters.recursive(500, 100).split(document);
+            List<TextSegment> segments = DocumentSplitters.recursive(sessionChunkSize, sessionChunkOverlap).split(document);
             
             log.info("处理为长文件，进行 Chunking，共 {} 块", segments.size());
             

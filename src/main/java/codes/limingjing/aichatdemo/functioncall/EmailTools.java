@@ -25,7 +25,15 @@ public class EmailTools {
     @Value("${qqemail.auth.code}")
     private String AUTH_CODE;
 
-    @Tool(name = "sendEmail", value = "用于发邮件的工具")
+    @Tool(name = "sendEmail", value =
+          "通过系统邮箱（QQ 邮箱 SMTP）发送邮件给指定收件人。" +
+          "何时调用：用户明确要求'发邮件给 XX'、'把这个内容邮件发出去'。" +
+          "何时不调用：(1) 用户只是闲聊提到邮件；(2) 收件人邮箱不明确；(3) 用户要收邮件（本工具仅支持发信）。" +
+          "参数 toEmail：合法的邮箱地址，如 'user@example.com'。" +
+          "参数 subject：邮件主题，简洁明确。" +
+          "参数 content：邮件正文，纯文本。" +
+          "返回：成功返回 '邮件发送成功' 含收件人和主题；失败返回 '发送失败：原因'。" +
+          "失败处理：若返回失败，告知用户并建议检查收件人邮箱地址是否正确。")
     public String sendEmail(
             @P("收件人邮箱地址") String toEmail,
             @P("邮件主题") String subject,

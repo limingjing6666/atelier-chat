@@ -50,9 +50,6 @@ import java.util.UUID;
 @Service
 public class ChatSessionServiceImpl implements ChatSessionService {
 
-    /** MongoDB 集合名，必须和 @Document(collection = "...") 里的名字一致 */
-    private static final String COLLECTION = "chat_sessions";
-
     /**
      * Spring Data MongoDB 的核心工具。
      * MongoTemplate 比 MongoRepository 更灵活，可以执行任意 MongoDB 命令，
@@ -103,7 +100,7 @@ public class ChatSessionServiceImpl implements ChatSessionService {
         session.setSoulId(soulId);                // 绑定的 Soul ID
 
         // insert() 会真正写入 MongoDB，如果 _id 已存在会抛 DuplicateKeyException
-        return mongoTemplate.insert(session, COLLECTION);
+        return mongoTemplate.insert(session);
     }
 
     // ====================================================================
@@ -127,7 +124,7 @@ public class ChatSessionServiceImpl implements ChatSessionService {
         Query query = Query.query(Criteria.where("_id").is(sessionId));
 
         // findOne 返回第一条匹配的，没有就 null
-        return mongoTemplate.findOne(query, ChatSession.class, COLLECTION);
+        return mongoTemplate.findOne(query, ChatSession.class);
     }
 
     // ====================================================================
@@ -152,7 +149,7 @@ public class ChatSessionServiceImpl implements ChatSessionService {
         query.with(Sort.by(Sort.Direction.DESC, "updateTime"));
 
         // find 返回 List，多条匹配；空集合返回 [] 而不是 null
-        return mongoTemplate.find(query, ChatSession.class, COLLECTION);
+        return mongoTemplate.find(query, ChatSession.class);
     }
 
     // ====================================================================
@@ -183,7 +180,7 @@ public class ChatSessionServiceImpl implements ChatSessionService {
 
         // updateFirst：只改第一条匹配的；如果没找到不会报错（但也不会插入）
         // 想要"找不到就插入"用 upsert(query, update, ...)
-        mongoTemplate.updateFirst(query, update, ChatSession.class, COLLECTION);
+        mongoTemplate.updateFirst(query, update, ChatSession.class);
     }
 
     // ====================================================================
@@ -213,7 +210,7 @@ public class ChatSessionServiceImpl implements ChatSessionService {
 
         Query query = Query.query(Criteria.where("_id").is(sessionId));
         Update update = new Update().set("title", title);
-        mongoTemplate.updateFirst(query, update, ChatSession.class, COLLECTION);
+        mongoTemplate.updateFirst(query, update, ChatSession.class);
     }
 
     // ====================================================================
@@ -230,7 +227,7 @@ public class ChatSessionServiceImpl implements ChatSessionService {
     public void rename(String sessionId, String newTitle) {
         Query query = Query.query(Criteria.where("_id").is(sessionId));
         Update update = new Update().set("title", newTitle);
-        mongoTemplate.updateFirst(query, update, ChatSession.class, COLLECTION);
+        mongoTemplate.updateFirst(query, update, ChatSession.class);
     }
 
     // ====================================================================
@@ -253,7 +250,7 @@ public class ChatSessionServiceImpl implements ChatSessionService {
     public boolean delete(String sessionId) {
         // 第一步：删元数据
         Query query = Query.query(Criteria.where("_id").is(sessionId));
-        var result = mongoTemplate.remove(query, ChatSession.class, COLLECTION);
+        var result = mongoTemplate.remove(query, ChatSession.class);
 
         // remove() 返回 DeleteResult，里面有 getDeletedCount()
         boolean deleted = result.getDeletedCount() > 0;

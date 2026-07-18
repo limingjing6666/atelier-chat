@@ -8,6 +8,7 @@ import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import lombok.extern.slf4j.Slf4j;
 import org.docx4j.openpackaging.packages.WordprocessingMLPackage;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.io.File;
@@ -22,7 +23,15 @@ import java.util.UUID;
 @Component("documentTools")
 public class DocumentTools {
 
-    @Tool("生成并排版 Word 文档。当用户要求你生成一份文档（如报告、检讨书、文章等），请先在此参数中写好结构化的 Markdown 文本，然后调用此工具进行排版与生成。")
+    @Value("${static.files-dir}")
+    private String filesDir;
+
+    @Tool("生成并排版 Word 文档（.docx），返回前端 UI 渲染标签。" +
+          "何时调用：用户要求生成报告、检讨书、文章、文档等可下载文件时。" +
+          "何时不调用：(1) 用户只是要你在对话里直接回答或展示文本（如代码块、Markdown 段落）；(2) 用户要的是 PDF 或其他格式。" +
+          "参数要求：title 不要带 .docx 后缀；markdownContent 必须是标准 Markdown（含 # 标题、**加粗**、列表等），不要用 HTML。" +
+          "返回：成功返回形如 [UI:Word:标题|下载链接] 的标签，你必须在回复中原样输出此标签（含中括号）；失败返回 'Word 文档生成失败：...'。" +
+          "失败处理：将失败原因告知用户，不要编造下载链接。")
     public String generateWordDocument(
             @P("文档的标题（作为文件名，不需要包含 .docx 后缀）") String title,
             @P("文档的完整正文内容（必须使用标准 Markdown 格式，包含 # 标题、加粗、列表等，以获得最佳排版效果）") String markdownContent) {
@@ -41,7 +50,7 @@ public class DocumentTools {
 
             // 4. 保存文件到静态资源目录
             String fileName = UUID.randomUUID().toString().substring(0, 8) + "_" + title + ".docx";
-            File outDir = new File("static/files");
+            File outDir = new File(filesDir);
             if (!outDir.exists()) {
                 outDir.mkdirs();
             }

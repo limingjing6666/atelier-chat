@@ -1,5 +1,6 @@
 package codes.limingjing.aichatdemo.service.impl;
 
+import codes.limingjing.aichatdemo.constant.DocumentStatus;
 import codes.limingjing.aichatdemo.pojo.KnowledgeBase;
 import codes.limingjing.aichatdemo.pojo.KnowledgeChunk;
 import codes.limingjing.aichatdemo.pojo.KnowledgeDocument;
@@ -14,6 +15,7 @@ import dev.langchain4j.store.embedding.EmbeddingStore;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
@@ -50,6 +52,15 @@ public class DocumentProcessingServiceImpl implements DocumentProcessingService 
     @Autowired
     @Qualifier("knowledgeStore")
     private EmbeddingStore<TextSegment> knowledgeStore;
+
+    @Value("${doc-processing.chunk.parent-size}")
+    private int parentChunkSize;
+    @Value("${doc-processing.chunk.parent-overlap}")
+    private int parentChunkOverlap;
+    @Value("${doc-processing.chunk.child-size}")
+    private int childChunkSize;
+    @Value("${doc-processing.chunk.child-overlap}")
+    private int childChunkOverlap;
 
     /**
      * 异步处理上传的文档。
@@ -95,7 +106,7 @@ public class DocumentProcessingServiceImpl implements DocumentProcessingService 
                 // ========== 第三步：父块再切子块 ==========
                 Document parentDoc = Document.from(parentText);
                 List<TextSegment> childSegments = DocumentSplitters
-                        .recursive(300, 50)
+                        .recursive(childChunkSize, childChunkOverlap)
                         .split(parentDoc);
 
                 // ========== 第四步：子块做 Embedding 存入向量库 ==========
@@ -119,7 +130,7 @@ public class DocumentProcessingServiceImpl implements DocumentProcessingService 
             // ========== 第五步：更新文档状态 ==========
             KnowledgeDocument knowledgeDoc = mongoTemplate.findById(documentId, KnowledgeDocument.class);
             if (knowledgeDoc != null) {
-                knowledgeDoc.setStatus("READY");
+                knowledgeDoc.setStatus(DocumentStatus.READY.name());
                 knowledgeDoc.setChunkCount(totalChildCount);
                 mongoTemplate.save(knowledgeDoc);
             }
@@ -194,7 +205,7 @@ public class DocumentProcessingServiceImpl implements DocumentProcessingService 
     private void markFailed(String documentId, String errorMessage) {
         KnowledgeDocument doc = mongoTemplate.findById(documentId, KnowledgeDocument.class);
         if (doc != null) {
-            doc.setStatus("FAILED");
+            doc.setStatus(DocumentStatus.FAILED.name());
             doc.setErrorMessage(errorMessage);
             mongoTemplate.save(doc);
         }

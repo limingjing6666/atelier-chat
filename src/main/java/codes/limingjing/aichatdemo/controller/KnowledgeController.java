@@ -1,6 +1,7 @@
 package codes.limingjing.aichatdemo.controller;
 
 import codes.limingjing.aichatdemo.Common.BaseContext;
+import codes.limingjing.aichatdemo.constant.DocumentStatus;
 import codes.limingjing.aichatdemo.pojo.KnowledgeBase;
 import codes.limingjing.aichatdemo.pojo.KnowledgeDocument;
 import codes.limingjing.aichatdemo.service.DocumentProcessingService;
@@ -106,7 +107,7 @@ public class KnowledgeController {
             );
         } catch (Exception e) {
             log.error("启动文档处理失败", e);
-            doc.setStatus("FAILED");
+            doc.setStatus(DocumentStatus.FAILED.name());
             doc.setErrorMessage("无法读取文件: " + e.getMessage());
             mongoTemplate.save(doc);
         }

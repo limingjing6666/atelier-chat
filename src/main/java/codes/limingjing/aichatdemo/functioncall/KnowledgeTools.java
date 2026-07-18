@@ -14,6 +14,7 @@ import dev.langchain4j.store.embedding.filter.MetadataFilterBuilder;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.stereotype.Component;
 
@@ -37,6 +38,11 @@ public class KnowledgeTools {
 
     @Autowired
     private ToolSessionResolver sessionResolver;
+
+    @Value("${rag.search.tool-max-results}")
+    private int toolMaxResults;
+    @Value("${rag.search.min-score}")
+    private double minScore;
 
     // ========== 以下工具已由 UserAwareContentRetriever 替代 ==========
     // 保留代码以备回滚或对比,启用 ContentRetriever 后避免重复检索故注释
@@ -100,7 +106,12 @@ public class KnowledgeTools {
      * 会话临时文件检索工具。
      * 当用户上传了超大文件(长文),且大模型判断需要从此文件中获取信息时调用。
      */
-    @Tool("从当前会话用户上传的超大临时文件中检索信息。当用户询问刚刚上传的大文件内容时，调用此工具检索。")
+    @Tool("从当前会话用户上传的超大临时文件（长文）中做语义检索，返回匹配的文本片段。" +
+          "何时调用：用户在本会话上传了大文件（系统提示中标注为 '[大文件]' 的项），并询问其内容时。" +
+          "何时不调用：(1) 用户问的是知识库里上传过的文档（已由 ContentRetriever 自动召回，无需调用）；(2) 用户问通用常识或外部信息；(3) 用户没有上传过大文件时绝对不要调用。" +
+          "参数 query：自然语言查询，直接复述用户问题即可，不要提取关键词。" +
+          "返回：匹配片段列表（含来源文件名）；无匹配返回 '在当前会话的上传文件中没有找到相关信息'。" +
+          "失败处理：若返回无匹配，告知用户文件中可能不含此内容，不要编造答案。")
     public String searchSessionFiles(
             @ToolMemoryId String sessionId,
             @P("与问题相关的语义查询，用自然语言描述") String query) {
@@ -114,8 +125,8 @@ public class KnowledgeTools {
 
             EmbeddingSearchRequest searchRequest = EmbeddingSearchRequest.builder()
                     .queryEmbedding(queryEmbedding)
-                    .maxResults(5)
-                    .minScore(0.3)
+                    .maxResults(toolMaxResults)
+                    .minScore(minScore)
                     .filter(MetadataFilterBuilder.metadataKey("sessionId").isEqualTo(sessionId)
                             .and(MetadataFilterBuilder.metadataKey("type").isEqualTo("session_file")))
                     .build();
