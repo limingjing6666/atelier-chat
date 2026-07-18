@@ -3,11 +3,15 @@ package codes.limingjing.aichatdemo.config;
 
 import dev.langchain4j.memory.chat.ChatMemoryProvider;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
+import dev.langchain4j.model.openai.OpenAiChatModel;
 import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
+import dev.langchain4j.store.memory.chat.InMemoryChatMemoryStore;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import java.time.Duration;
 
 @Configuration
 public class SeparateChatAssistantConfig {
@@ -40,7 +44,55 @@ public class SeparateChatAssistantConfig {
                 .build();
     }
 
+    /**
+     * 非流式 ChatModel,用于记忆反思 Agent(方案 C)。
+     * 复用主对话的 DeepSeek 配置,只是改为同步调用,便于反思回合拿到完整结果后执行 memory 工具。
+     * 设置 timeout 防止 DeepSeek 卡死耗尽反思线程池(问题 4 修复)。
+     * Bean 名用 reflectionChatModel 避免与 LangChain4j AutoConfig 的 openAiChatModel 冲突。
+     */
+    @Bean
+    public OpenAiChatModel reflectionChatModel(
+            @Value("${langchain4j.open-ai.chat-model.base-url}") String baseUrl,
+            @Value("${langchain4j.open-ai.chat-model.api-key}") String apiKey,
+            @Value("${langchain4j.open-ai.chat-model.model-name}") String modelName,
+            @Value("${ai.memory.reflection.timeout-ms:30000}") long timeoutMs) {
+        return OpenAiChatModel.builder()
+                .baseUrl(baseUrl)
+                .apiKey(apiKey)
+                .modelName(modelName)
+                .timeout(Duration.ofMillis(timeoutMs))
+                .build();
+    }
 
+    /**
+     * 反思 Agent 专用 ChatMemoryProvider。
+     *
+     * 为什么需要它:
+     *   LangChain4j 校验要求:有 @MemoryId 就必须配 ChatMemoryProvider。
+     *   但反思 Agent 不能用主对话的 chatMemoryProvider(基于 MongoChatMemoryStore),
+     *   否则反思回合的 nudge 指令和 [NO_MEMORY_UPDATE] 回复会污染主对话的 chat memory。
+     *
+     * 解决方案:
+     *   用 InMemoryChatMemoryStore(纯内存,不持久化) + maxMessages=2(只存当前这轮反思)。
+     *   不污染任何持久化存储(MongoDB)。
+     *   @MemoryId(sessionId) 只用于把 sessionId 传给 memoryTools 的 @ToolMemoryId,
+     *   实际的 memory 写入由 memoryTools 直接操作 MongoDB,与这个 memory provider 无关。
+     *
+     * 已知的轻微内存泄漏(可接受):
+     *   InMemoryChatMemoryStore 内部是 ConcurrentHashMap,每个 sessionId 会留下一个条目
+     *   (约 2 条消息,几百字节),永远不会被主动删除,只有应用重启才清空。
+     *   对本项目(单用户 demo)影响可忽略;若后续多用户上线,可改为在 MemoryReflectionService
+     *   的 doReflection 结束后主动清空该 sessionId 的内存条目。
+     */
+    @Bean
+    public ChatMemoryProvider noopChatMemoryProvider() {
+        InMemoryChatMemoryStore inMemoryStore = new InMemoryChatMemoryStore();
+        return memoryId -> MessageWindowChatMemory.builder()
+                .id(memoryId)
+                .chatMemoryStore(inMemoryStore)
+                .maxMessages(2)
+                .build();
+    }
 
 
 }

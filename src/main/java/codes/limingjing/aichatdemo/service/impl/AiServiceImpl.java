@@ -45,6 +45,9 @@ public class AiServiceImpl implements AiService {
     @Autowired
     private SystemPromptBuilder systemPromptBuilder;
 
+    @Autowired
+    private MemoryReflectionService memoryReflectionService;
+
     @Value("${ai.sse-timeout-ms}")
     private long sseTimeoutMs;
 
@@ -131,6 +134,10 @@ public class AiServiceImpl implements AiService {
                     // 原本写入向量库的代码已被移除，改用基于 MongoDB 的主动历史检索 (searchChatHistory 工具)
                     // 原本的第三层记忆（异步更新用户画像）已被移除，改用 Tool Calling 主动记录机制。
 
+                    // 触发记忆反思(方案 B+C):每 N 轮异步检查是否有值得保存到 memory 的信息
+                    // 参考 Hermes Agent 的 Periodic Nudge 机制,不依赖模型自觉
+                    memoryReflectionService.tick(sessionId);
+
                     emitter.complete();
                 })
                 .onError(emitter::completeWithError)
@@ -163,7 +170,7 @@ public class AiServiceImpl implements AiService {
                 ? profile.getSummary() : "暂无用户画像信息";
 //        log.info("profileText:{}", profileText);
 
-        // 加载 MEMORY.md (环境备忘录)
+        // 加载 MEMORY.md (工作笔记)
         List<Memo> memos = mongoTemplate.find(new Query(Criteria.where("userName").is(currentUsername)), Memo.class);
         String memoryText = memos.isEmpty() ? "暂无相关记忆" : memos.stream().map(m -> "- " + m.getFact()).collect(Collectors.joining("\n"));
 //        log.info("memoryText:{}", memoryText);

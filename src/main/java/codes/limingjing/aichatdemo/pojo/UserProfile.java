@@ -9,17 +9,16 @@ import org.springframework.data.mongodb.core.mapping.Document;
 import java.util.Date;
 
 /**
- * 用户画像（第三层记忆：核心档案记忆 Core Memory）。
+ * 用户画像（agent 对用户的认知）。
  *
  * 每个用户只有一份画像，存在 MongoDB 的 user_profiles 集合中。
- * 画像内容是大模型根据历史对话自动总结出来的自然语言文本，
- * 例如："用户是一名Java后端开发者，老家河南信阳，不吃香菜，对花生过敏"。
+ * 画像内容是 agent 通过 memory 工具主动记录的用户事实，
+ * 用 § 分隔多条，例如："用户是一名Java后端开发者§不吃香菜§对花生过敏"。
  *
  * 使用场景：
- *   1. 每次对话结束后，后台异步调用大模型，把本轮对话中提到的用户信息
- *      与旧画像合并，生成新画像并写回数据库。
- *   2. 每次新对话开始时，通过 SystemMessageProvider 把画像注入到系统提示词里，
- *      让 AI 从第一句话就"认识你"。
+ *   1. agent 在对话中调用 memory 工具(target=user)主动写入/更新。
+ *   2. 反思 Agent(MemoryReflectionService)每 N 轮异步检查是否需要补充。
+ *   3. 每次新对话开始时，注入到系统提示词的 User Profile 段，让 AI 从第一句话就"认识你"。
  *
  * 为什么 summary 是一段自由文本，而不是拆成 name/age/hobby 等固定字段？
  *   因为用户画像的维度是不可预知的（职业、饮食禁忌、宠物名字、代码习惯……），

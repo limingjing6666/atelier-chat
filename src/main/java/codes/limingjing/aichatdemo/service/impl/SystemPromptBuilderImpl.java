@@ -39,8 +39,8 @@ public class SystemPromptBuilderImpl implements SystemPromptBuilder {
      * 构建完整的系统提示词。
      *
      * @param soulContent  Agent Soul 性格设定
-     * @param profileText  用户画像文本
-     * @param memoryText   环境记忆文本
+     * @param profileText  用户画像文本(target=user)
+     * @param memoryText   工作笔记文本(target=memory)
      * @param fileContext  会话文件上下文
      * @return 完整的系统提示词
      */

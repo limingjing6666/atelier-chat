@@ -75,4 +75,34 @@ public class AiConfig {
         executor.initialize();
         return executor;
     }
+
+    /**
+     * 记忆反思专用线程池(问题 5 修复)。
+     *
+     * 与 docProcessingExecutor 隔离,避免:
+     *   - 文档向量化(CPU 密集型长任务)占满线程池时,反思任务被阻塞
+     *   - 反思任务(IO 等待型,30s timeout)占满线程池时,文档处理被阻塞
+     *
+     * 反思任务特征:
+     *   - 触发频率低(每 5 轮一次,单 session 串行)
+     *   - 单次执行时间中等(DeepSeek 非流式调用,通常 2-10s)
+     *   - 失败可容忍(静默降级)
+     *
+     * 参数选择:
+     *   - core=2:常态并发 2 个反思任务足够(多用户同时触发)
+     *   - max=5:高峰期扩容上限
+     *   - queue=20:短队列,超出直接丢弃(反思是 best-effort,不需要强可靠)
+     *   - 拒绝策略:DiscardPolicy,静默丢弃,反思失败不影响任何业务
+     */
+    @Bean(name = "memoryReflectionExecutor")
+    public Executor memoryReflectionExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(5);
+        executor.setQueueCapacity(20);
+        executor.setThreadNamePrefix("Memory-Reflect-");
+        executor.setRejectedExecutionHandler(new java.util.concurrent.ThreadPoolExecutor.DiscardPolicy());
+        executor.initialize();
+        return executor;
+    }
 }

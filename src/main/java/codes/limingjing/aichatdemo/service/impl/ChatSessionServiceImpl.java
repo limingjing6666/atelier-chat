@@ -66,6 +66,12 @@ public class ChatSessionServiceImpl implements ChatSessionService {
     @Autowired
     private MongoChatMemoryStore mongoChatMemoryStore;
 
+    /**
+     * 记忆反思服务(问题 3 修复:会话删除时联动清理反思计数器,避免内存泄漏)。
+     */
+    @Autowired
+    private MemoryReflectionService memoryReflectionService;
+
     // ====================================================================
     // 1. 新建会话
     // ====================================================================
@@ -259,6 +265,8 @@ public class ChatSessionServiceImpl implements ChatSessionService {
         // 因为 deleteMessages 内部也是按 _id 删，删不到也无所谓
         if (deleted) {
             mongoChatMemoryStore.deleteMessages(sessionId);
+            // 联动清理反思计数器(问题 3 修复:避免 turnCounters 内存泄漏)
+            memoryReflectionService.cleanup(sessionId);
         }
 
         return deleted;

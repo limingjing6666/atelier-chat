@@ -37,18 +37,21 @@ public class MemoryTools {
      * 记忆管理工具(Hermes 范式)
      * 统一处理 add, replace, remove 操作,带有字符上限检测,强制 AI 自己做合并压缩。
      */
-    @Tool("管理用户的长期记忆，分为两类：'user'（用户个人画像/喜好/背景）和 'memory'（项目/环境备忘录）。" +
-          "何时调用：(1) 用户透露新的个人喜好、项目背景、技术栈、家庭情况等；(2) 用户明确说'记住...'、'以后...'；(3) 用户纠正之前的画像信息。" +
-          "何时不调用：(1) 闲聊中的临时信息（如'今天心情不好'）；(2) 用户只是问问题没透露新信息；(3) 单次对话上下文内的临时记忆（用 session_Search 检索历史）。" +
+    @Tool("管理长期记忆，分为两类：" +
+          "'user'（agent 对用户的认知）：用户是谁、是什么样的人。换一个 AI 助手这些信息依然有用。例：身份、性格、偏好、稳定的人际模式。" +
+          "'memory'（agent 的工作笔记）：你在服务该用户时需要记住的事。换一个 AI 助手这些笔记就作废。例：环境配置、工具用法、你自己的角色设定、操作约束、教训记录。" +
+          "何时调用：(1) 用户透露新的个人喜好、身份、项目背景；(2) 用户明确说'记住...'、'以后...'；(3) 用户纠正之前的认知；(4) 你发现自己反复犯某个错误需要记下教训。" +
+          "何时不调用：(1) 闲聊临时信息（如'今天心情不好'）；(2) 单次对话上下文内的临时记忆（用 session_Search 检索历史）；(3) 7 天内会过时的事实。" +
           "参数 action：'add'（新增）、'replace'（替换，需 oldText）、'remove'（删除，需 oldText）。" +
-          "参数 target：'user'（上限 500 字符）或 'memory'（上限 1000 字符，多条累加）。" +
-          "参数 content：精炼的记忆条目，不要原样复述用户长段话。" +
+          "参数 target：'user'（上限 1375 字符）或 'memory'（上限 2200 字符，多条累加）。" +
+          "参数 content：精炼的记忆条目，必须写成声明式事实（'User prefers X' 而非 'Always do X'）。" +
           "参数 oldText：仅 replace/remove 时需要，必须是当前记忆中存在的唯一子串。" +
           "返回：成功返回操作成功提示；失败返回 '错误：...' 字符串（含当前内容供你参考）。" +
-          "失败处理：若返回超字数错误，必须用 'replace' 操作合并/精简旧记忆，不要直接放弃。")
+          "失败处理：若返回超字数错误，必须用 'replace' 操作合并/精简旧记忆，不要直接放弃。" +
+          "多事实处理：若一次需要记录多条事实，按各自 target 分别调用本工具，不要合并成一条。")
     public String memory(@ToolMemoryId String sessionId,
                          @P("操作类型：'add'(新增), 'replace'(替换), 'remove'(删除)") String action,
-                         @P("保存目标：'user'(用户个人档案/画像) 或 'memory'(项目/环境背景备忘录)") String target,
+                         @P("保存目标：'user'(agent 对用户的认知，换 AI 依然有用，上限 1375 字符) 或 'memory'(agent 的工作笔记，换 AI 就作废，上限 2200 字符)") String target,
                          @P("要保存或更新的具体内容，必须精炼") String content,
                          @P("仅在 replace 或 remove 时需要提供，必须是旧内容中的一段能唯一匹配的子串") String oldText) {
 
@@ -65,8 +68,8 @@ public class MemoryTools {
 
             if ("add".equalsIgnoreCase(action)) {
                 String newSummary = summary + (summary.isEmpty() ? "" : "§") + content;
-                if (newSummary.length() > 500) {
-                    return "错误：当前 user 档案超过 500 字符限制 (当前 " + newSummary.length() + "/500)。请使用 'replace' 操作精简、合并当前信息。当前内容: " + summary;
+                if (newSummary.length() > 1375) {
+                    return "错误：当前 user 档案超过 1375 字符限制 (当前 " + newSummary.length() + "/1375)。请使用 'replace' 操作精简、合并当前信息。当前内容: " + summary;
                 }
                 profile.setSummary(newSummary);
                 profile.setUpdateTime(new Date());
@@ -84,8 +87,8 @@ public class MemoryTools {
                 }
                 newSummary = newSummary.replace("§§", "§").replaceAll("^§|§$", "");
 
-                if (newSummary.length() > 500) {
-                    return "错误：替换后仍然超过 500 字符限制 (当前 " + newSummary.length() + "/500)。请进一步压缩。当前内容: " + summary;
+                if (newSummary.length() > 1375) {
+                    return "错误：替换后仍然超过 1375 字符限制 (当前 " + newSummary.length() + "/1375)。请进一步压缩。当前内容: " + summary;
                 }
                 profile.setSummary(newSummary);
                 profile.setUpdateTime(new Date());
@@ -100,16 +103,16 @@ public class MemoryTools {
             if ("add".equalsIgnoreCase(action)) {
                 List<Memo> memos = mongoTemplate.find(new Query(Criteria.where("userName").is(username)), Memo.class);
                 int totalLen = memos.stream().mapToInt(m -> m.getFact().length()).sum() + content.length();
-                if (totalLen > 1000) {
+                if (totalLen > 2200) {
                     memos.sort(Comparator.comparing(Memo::getCreateTime));
                     Iterator<Memo> it = memos.iterator();
-                    while (totalLen > 1000 && it.hasNext()) {
+                    while (totalLen > 2200 && it.hasNext()) {
                         Memo oldest = it.next();
                         totalLen -= oldest.getFact().length();
                         mongoTemplate.remove(oldest);
                         it.remove();
                     }
-                    if (totalLen > 1000) {
+                    if (totalLen > 2200) {
                         return "错误：单条记忆内容过长 (" + content.length() + " 字符)，请精简内容后重试。";
                     }
                 }
@@ -118,14 +121,14 @@ public class MemoryTools {
                 memo.setFact(content);
                 memo.setCreateTime(new Date());
                 mongoTemplate.save(memo);
-                return "环境备忘录 (memory) 新增成功。";
+                return "工作笔记 (memory) 新增成功。";
             } else if ("replace".equalsIgnoreCase(action) || "remove".equalsIgnoreCase(action)) {
                 if (oldText == null || oldText.isBlank()) {
                     return "错误：需要提供 oldText 参数以匹配要修改的记录。";
                 }
                 List<Memo> memos = mongoTemplate.find(new Query(Criteria.where("userName").is(username).and("fact").regex(oldText, "i")), Memo.class);
                 if (memos.isEmpty()) {
-                    return "错误：未找到匹配 oldText '" + oldText + "' 的备忘录条目。";
+                    return "错误：未找到匹配 oldText '" + oldText + "' 的工作笔记条目。";
                 }
                 if (memos.size() > 1) {
                     return "错误：匹配到多条记录，oldText 不够唯一，请提供更具体的子串。";
@@ -133,12 +136,12 @@ public class MemoryTools {
                 Memo targetMemo = memos.get(0);
                 if ("remove".equalsIgnoreCase(action)) {
                     mongoTemplate.remove(targetMemo);
-                    return "环境备忘录 (memory) 删除成功。";
+                    return "工作笔记 (memory) 删除成功。";
                 } else {
                     targetMemo.setFact(targetMemo.getFact().replace(oldText, content));
                     targetMemo.setCreateTime(new Date());
                     mongoTemplate.save(targetMemo);
-                    return "环境备忘录 (memory) 替换成功。";
+                    return "工作笔记 (memory) 替换成功。";
                 }
             } else {
                 return "未知操作类型 action: " + action;
