@@ -1,5 +1,7 @@
 package codes.limingjing.aichatdemo.util;
 
+import codes.limingjing.aichatdemo.constant.JwtSecretConstant;
+
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -26,7 +28,7 @@ public class AesCryptoUtil {
 
     public AesCryptoUtil(String masterKey) {
         try {
-            MessageDigest sha = MessageDigest.getInstance("SHA-256");
+            MessageDigest sha = MessageDigest.getInstance(JwtSecretConstant.HASH_ALGORITHM);
             byte[] keyBytes = sha.digest(masterKey.getBytes(StandardCharsets.UTF_8));
             this.keySpec = new SecretKeySpec(keyBytes, AES);
         } catch (Exception e) {

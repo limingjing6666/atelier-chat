@@ -47,6 +47,11 @@ logging:
 tavily:
  api-key: ""
 
+jwt:
+ token-name: authentication
+ token-secret: limingjing6666
+ token-ttl: 7200000
+
 qqemail:
   smtp:
     host: smtp.qq.com

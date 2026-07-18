@@ -7,16 +7,22 @@ import codes.limingjing.aichatdemo.util.BCryptUtil;
 import codes.limingjing.aichatdemo.util.JwtUtil;
 import codes.limingjing.aichatdemo.vo.UserVo;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
 
 @Service
 public class UserServiceImpl implements UserService {
+    @Value("${jwt.token-secret}")
+    private String secretKey;
 
+    @Value("${jwt.token-ttl}")
+    private long secretTtl;
 
     @Autowired
     private UserMapper userMapper;
+
     @Override
     public UserVo login(User user) {
         String username = user.getUserName();
@@ -34,7 +40,7 @@ public class UserServiceImpl implements UserService {
         //生成jwt
         HashMap<String,Object> claims = new HashMap<>();
         claims.put("username",username);
-        String token = JwtUtil.createJWT("limingjing6666",7200000,claims);
+        String token = JwtUtil.createJWT(secretKey, secretTtl, claims);
         UserVo userVo = new UserVo();
         userVo.setUserName(username);
         userVo.setJwt(token);

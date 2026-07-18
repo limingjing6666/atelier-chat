@@ -1,5 +1,6 @@
 package codes.limingjing.aichatdemo.util;
 
+import codes.limingjing.aichatdemo.constant.JwtSecretConstant;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -38,12 +39,12 @@ public class JwtUtil {
      */
     private static SecretKey deriveKey(String secretKey) {
         try {
-            byte[] hash = MessageDigest.getInstance("SHA-256")
+            byte[] hash = MessageDigest.getInstance(JwtSecretConstant.HASH_ALGORITHM)
                     .digest(secretKey.getBytes(StandardCharsets.UTF_8));
             return Keys.hmacShaKeyFor(hash);
         } catch (NoSuchAlgorithmException e) {
             // SHA-256 是 JVM 必带的算法,这里理论上不会触发
-            throw new IllegalStateException("SHA-256 算法不可用", e);
+            throw new IllegalStateException(JwtSecretConstant.HASH_ALGORITHM + "算法不可用", e);
         }
     }
 
