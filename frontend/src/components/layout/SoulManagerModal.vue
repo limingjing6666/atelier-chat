@@ -2,6 +2,8 @@
 import { ref, onMounted } from 'vue';
 import { listSouls, createSoul, updateSoul, deleteSoul } from '@/api/souls';
 import { PhX, PhPlus, PhTrash, PhFloppyDisk } from '@phosphor-icons/vue';
+import ConfirmModal from '@/components/ui/ConfirmModal.vue';
+import { toast } from '@/utils/toast';
 
 const emit = defineEmits(['close']);
 
@@ -11,6 +13,7 @@ const isLoading = ref(false);
 const activeSoulId = ref(null);
 const editForm = ref({ name: '', content: '' });
 const isSaving = ref(false);
+const pendingDeleteId = ref(null); // 待确认删除的 soul id
 
 async function loadSouls() {
   isLoading.value = true;
@@ -39,7 +42,7 @@ function startNewSoul() {
 
 async function saveSoul() {
   if (!editForm.value.name || !editForm.value.content) {
-    alert('Name and content are required');
+    toast.info('Name and content are required');
     return;
   }
   isSaving.value = true;
@@ -53,14 +56,19 @@ async function saveSoul() {
     // 默认回到新增状态
     startNewSoul();
   } catch (e) {
-    alert('Save failed: ' + e.message);
+    toast.error('Save failed: ' + e.message);
   } finally {
     isSaving.value = false;
   }
 }
 
-async function removeSoul(id) {
-  if (!confirm('Are you sure you want to delete this soul?')) return;
+function removeSoul(id) {
+  pendingDeleteId.value = id;
+}
+
+async function confirmRemoveSoul() {
+  const id = pendingDeleteId.value;
+  pendingDeleteId.value = null;
   try {
     await deleteSoul(id);
     if (activeSoulId.value === id) {
@@ -68,7 +76,7 @@ async function removeSoul(id) {
     }
     await loadSouls();
   } catch (e) {
-    alert('Delete failed: ' + e.message);
+    toast.error('Delete failed: ' + e.message);
   }
 }
 </script>
@@ -131,6 +139,17 @@ async function removeSoul(id) {
         </div>
       </div>
     </div>
+
+    <ConfirmModal
+      v-if="pendingDeleteId"
+      title="Delete Soul"
+      description="Are you sure you want to delete this soul? This action cannot be undone."
+      confirm-text="Delete"
+      @close="pendingDeleteId = null"
+      @confirm="confirmRemoveSoul"
+    >
+      <template #icon><PhTrash :size="24" weight="fill" /></template>
+    </ConfirmModal>
   </div>
 </template>
 
@@ -248,11 +267,10 @@ async function removeSoul(id) {
   color: var(--accent); 
   background: rgba(220, 245, 117, 0.05);
 }
-.new-soul-btn.active { 
-  background: rgba(220, 245, 117, 0.1); 
-  border: 1px solid var(--accent); 
-  color: var(--accent); 
-  box-shadow: 0 0 15px rgba(220, 245, 117, 0.15);
+.new-soul-btn.active {
+  background: rgba(220, 245, 117, 0.1);
+  border: 1px solid var(--accent);
+  color: var(--accent);
 }
 
 .list-container {
@@ -313,7 +331,6 @@ async function removeSoul(id) {
   height: 40%;
   background: var(--accent);
   border-radius: 0 4px 4px 0;
-  box-shadow: 0 0 12px var(--accent);
 }
 
 .soul-name {
@@ -409,12 +426,11 @@ async function removeSoul(id) {
   font-size: 0.875rem;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 4px 16px rgba(220, 245, 117, 0.3);
 }
 
 .save-btn:hover:not(:disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 6px 24px rgba(220, 245, 117, 0.4);
+  background: #e6ff7a;
 }
 .save-btn:active:not(:disabled) {
   transform: translateY(0);

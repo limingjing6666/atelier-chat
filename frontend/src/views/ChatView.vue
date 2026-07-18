@@ -3,7 +3,7 @@
  * ChatView. The single chat page. Composes layout chrome + chat components
  * and owns the chat stream lifecycle via useChatStream().
  */
-import { computed, ref, onMounted } from 'vue';
+import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import Sidebar from '@/components/layout/Sidebar.vue';
 import BrandHeader from '@/components/layout/BrandHeader.vue';
@@ -14,6 +14,7 @@ import HtmlPreview from '@/components/chat/HtmlPreview.vue';
 import { storeToRefs } from 'pinia';
 import { useChatStore } from '@/stores/chat';
 import { useAuthStore } from '@/stores/auth';
+import { usePreview } from '@/composables/usePreview';
 import { listSouls } from '@/api/souls';
 
 const chatStore = useChatStore();
@@ -40,6 +41,28 @@ const { logout } = authStore;
 const router = useRouter();
 
 const canSend = computed(() => !isStreaming.value);
+
+// 错误提示 5 秒后自动消失,不再一直挂在底部
+let errorTimer = null;
+watch(error, (val) => {
+  if (errorTimer) {
+    clearTimeout(errorTimer);
+    errorTimer = null;
+  }
+  if (val) {
+    errorTimer = setTimeout(() => {
+      error.value = null;
+      errorTimer = null;
+    }, 5000);
+  }
+});
+
+// Ref to ChatInput so prompt starters can fill it
+const inputRef = ref(null);
+
+// Ref to Sidebar so we can refresh its list after operations.
+// 注意：activeSoulName 计算属性会读 sidebarRef，必须先声明再使用。
+const sidebarRef = ref(null);
 
 // Fetch souls so we can map soulId to soul name
 const soulsList = ref([]);
@@ -70,12 +93,6 @@ const sessionShort = computed(() => {
   const dash = sessionId.value.lastIndexOf('-');
   return dash >= 0 ? sessionId.value.slice(dash + 1).toUpperCase() : sessionId.value.toUpperCase();
 });
-
-// Ref to ChatInput so prompt starters can fill it
-const inputRef = ref(null);
-
-// Ref to Sidebar so we can refresh its list after operations
-const sidebarRef = ref(null);
 
 // ==========================================
 // Event handlers wired to child components
@@ -135,34 +152,27 @@ function onLogout() {
 }
 
 // ==========================================
-// 预览侧边栏逻辑 (Word & HTML)
+// 预览侧边栏逻辑 (Word & HTML) — 状态由 usePreview 管理
 // ==========================================
-const isPreviewOpen = ref(false);
-const previewType = ref(null); // 'word' | 'html'
-const previewUrl = ref(null);
-const previewHtmlContent = ref(null);
+const {
+  isPreviewOpen,
+  previewType,
+  previewUrl,
+  previewHtmlContent,
+  handlePreview,
+  closePreview
+} = usePreview();
+
 const isSidebarCollapsed = ref(false);
 
-function handlePreview(payload) {
-  if (typeof payload === 'string') {
-    // 兼容原先传 URL 的 Word 预览
-    previewType.value = 'word';
-    previewUrl.value = payload;
-  } else if (payload && payload.type === 'html') {
-    previewType.value = 'html';
-    previewHtmlContent.value = payload.content;
+// Esc 关闭预览面板
+function onGlobalKeydown(e) {
+  if (e.key === 'Escape' && isPreviewOpen.value) {
+    closePreview();
   }
-  isPreviewOpen.value = true;
 }
-
-function closePreview() {
-  isPreviewOpen.value = false;
-  setTimeout(() => {
-    previewUrl.value = null;
-    previewHtmlContent.value = null;
-    previewType.value = null;
-  }, 300); // 等待动画结束
-}
+onMounted(() => window.addEventListener('keydown', onGlobalKeydown));
+onUnmounted(() => window.removeEventListener('keydown', onGlobalKeydown));
 </script>
 
 <template>
@@ -209,9 +219,23 @@ function closePreview() {
     <!-- 右侧文档/代码预览侧边栏 -->
     <aside :class="['preview-sidebar', { 'is-open': isPreviewOpen }]">
       <div class="preview-header">
-        <h3 class="preview-title">{{ previewType === 'html' ? 'Artifact 预览' : '文档预览' }}</h3>
-        <button class="close-btn" @click="closePreview" title="关闭预览">
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <div class="preview-header-left">
+          <!-- Word 图标 -->
+          <svg v-if="previewType === 'word'" class="preview-type-icon word" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+          </svg>
+          <!-- HTML 图标 -->
+          <svg v-else class="preview-type-icon html" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6"></polyline>
+            <polyline points="8 6 2 12 8 18"></polyline>
+          </svg>
+          <h3 class="preview-title">{{ previewType === 'html' ? 'Artifact 预览' : '文档预览' }}</h3>
+        </div>
+        <button class="close-btn" @click="closePreview" title="关闭预览" aria-label="关闭预览">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"></line>
             <line x1="6" y1="6" x2="18" y2="18"></line>
           </svg>
@@ -238,6 +262,7 @@ function closePreview() {
   width: 100vw;
   overflow: hidden;
   background-color: var(--bg);
+  position: relative; /* 窄屏时预览面板 absolute 定位的参照 */
 }
 
 .main-content {
@@ -246,7 +271,7 @@ function closePreview() {
   flex-direction: column;
   position: relative;
   min-width: 0;
-  background-color: #17181c;
+  background-color: var(--bg-chat);
 }
 
 .error-toast {
@@ -264,13 +289,20 @@ function closePreview() {
   letter-spacing: 0.04em;
   max-width: 90vw;
   z-index: 10;
+  animation: toastIn 0.3s var(--ease-out) both;
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(8px); }
+  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
 
 .preview-sidebar {
   width: 0;
+  min-width: 0;
   background-color: var(--bg-elevated);
-  border-left: 1px solid var(--border-strong);
-  transition: width 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  border-left: 1px solid transparent;
+  transition: width 0.3s var(--ease-out), border-color 0.3s var(--ease-out);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -278,26 +310,68 @@ function closePreview() {
 }
 
 .preview-sidebar.is-open {
-  width: 50%; /* 占据一半宽度，或者可以写死 600px */
+  width: 50%; /* 占据一半宽度,或者可以写死 600px */
   min-width: 400px;
+  border-left-color: var(--border-strong);
+}
+
+/* 窄屏时预览面板全宽覆盖,避免 50%/400px 挤压聊天区溢出 */
+@media (max-width: 900px) {
+  .preview-sidebar {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    box-shadow: -16px 0 48px rgba(0, 0, 0, 0.5);
+  }
+  .preview-sidebar.is-open {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* 面板内容在打开/关闭动画中淡入淡出,避免被宽度压缩变形 */
+.preview-header,
+.preview-content {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.preview-sidebar.is-open .preview-header,
+.preview-sidebar.is-open .preview-content {
+  opacity: 1;
+  transition-delay: 0.1s;
 }
 
 .preview-header {
-  height: 60px;
+  height: 56px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 20px;
+  padding: 0 16px;
   border-bottom: 1px solid var(--border-strong);
   background-color: var(--bg);
   flex-shrink: 0;
 }
 
+.preview-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.preview-type-icon {
+  flex-shrink: 0;
+}
+.preview-type-icon.word { color: #4f8ef7; }  /* Word 蓝 */
+.preview-type-icon.html { color: var(--accent); }
+
 .preview-title {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--fs-base);
   font-weight: 600;
   color: var(--fg);
+  white-space: nowrap;
 }
 
 .close-btn {
@@ -306,15 +380,15 @@ function closePreview() {
   color: var(--fg-muted);
   cursor: pointer;
   padding: 6px;
-  border-radius: 4px;
+  border-radius: var(--r-md);
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.2s;
+  transition: color var(--t-fast), background var(--t-fast);
 }
 
 .close-btn:hover {
-  background: rgba(255,255,255,0.1);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--fg);
 }
 
@@ -322,5 +396,7 @@ function closePreview() {
   flex: 1;
   overflow: hidden;
   background: #ffffff; /* 预览区底色为白 */
+  /* 白底与暗色主题交界处的内阴影分隔,减少生硬对比 */
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.15);
 }
 </style>

@@ -39,9 +39,10 @@ function scheduleScroll() {
   });
 }
 
-// 监听消息内容变化(主要是流式输出过程中内容追加)
+// 监听最后一条消息的内容变化(流式输出只发生在末尾),
+// 避免对全量消息做 join 带来的 O(总量) 开销
 watch(
-  () => props.messages.map(m => m.content).join(''),
+  () => props.messages[props.messages.length - 1]?.content,
   () => {
     scheduleScroll();
   }
@@ -69,7 +70,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main ref="scroller" class="chat thin-scroll">
+  <div ref="scroller" class="chat thin-scroll">
     <div class="chat-inner">
       <EmptyState v-if="messages.length === 0" @pick="$emit('pick-prompt', $event)" />
 
@@ -80,7 +81,7 @@ onUnmounted(() => {
         @preview="$emit('preview', $event)"
       />
     </div>
-  </main>
+  </div>
 </template>
 
 <style scoped>

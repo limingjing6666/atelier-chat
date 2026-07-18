@@ -29,6 +29,11 @@ export default defineConfig({
       '/v1': {
         target: 'http://localhost:8080',
         changeOrigin: true
+      },
+      // /files/* -> Spring Boot 静态文件(Word 文档预览/下载)
+      '/files': {
+        target: 'http://localhost:8080',
+        changeOrigin: true
       }
     }
   }

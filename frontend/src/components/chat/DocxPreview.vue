@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, watch } from 'vue';
+import { ref, watch } from 'vue';
 import * as docx from 'docx-preview';
 
 const props = defineProps({
@@ -16,8 +16,8 @@ const renderDocx = async (fileUrl) => {
   error.value = null;
   
   try {
-    const fullUrl = fileUrl.startsWith('http') ? fileUrl : `http://localhost:8080${fileUrl}`;
-    const response = await fetch(fullUrl);
+    // 相对路径(/files/...)直接走同源,dev 由 vite proxy 转发到后端
+    const response = await fetch(fileUrl);
     if (!response.ok) {
       throw new Error(`无法获取文件: ${response.statusText}`);
     }
@@ -47,13 +47,8 @@ const renderDocx = async (fileUrl) => {
   }
 };
 
-onMounted(() => {
-  renderDocx(props.url);
-});
-
-watch(() => props.url, (newUrl) => {
-  renderDocx(newUrl);
-});
+// immediate: true 同时覆盖首次挂载与后续 url 变化
+watch(() => props.url, renderDocx, { immediate: true });
 </script>
 
 <template>
@@ -96,6 +91,13 @@ watch(() => props.url, (newUrl) => {
   overflow-x: hidden;
   /* 优雅的平滑滚动 */
   scroll-behavior: smooth;
+  /* 渲染完成后淡入,避免内容突兀出现 */
+  animation: docxFadeIn 0.35s ease both;
+}
+
+@keyframes docxFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 /* 自定义滚动条，使其更细致 */
@@ -162,7 +164,7 @@ watch(() => props.url, (newUrl) => {
 .error-icon {
   width: 48px;
   height: 48px;
-  color: #ff3b30;
+  color: #f87171; /* 与全站错误红一致 */
 }
 
 @keyframes rotate {

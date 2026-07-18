@@ -7,6 +7,8 @@
   --bg: #0a0a0a;
   --bg-elevated: #141414;
   --bg-user: #1a1a1a;
+  --bg-chat: #101013;      /* 聊天主区,略亮于 --bg 以区分侧栏 */
+  --bg-sidebar: #0d0d0f;   /* 左侧栏,介于 --bg 与 --bg-elevated 之间 */
 
   /* --- Color: text --- */
   --fg: #ededeb;
@@ -19,6 +21,7 @@
 
   /* --- Color: single accent (acid lime) --- */
   --accent: #dcf575;
+  --accent-rgb: 220, 245, 117; /* 供 rgba(var(--accent-rgb), α) 使用 */
   --accent-fg: #0a0a0a;
   --accent-soft: rgba(212, 247, 106, 0.08);
 
@@ -27,10 +30,10 @@
      字体回退链按"系统自带 CJK 字体 → 通用 sans-serif"顺序,
      否则浏览器会显示 □ / ? 占位(常见于 Linux/精简环境)。
   */
-  --font-sans: 'Inter', 'Geist', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+  --font-sans: 'Geist', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
                'WenQuanYi Micro Hei', 'Noto Sans CJK SC', ui-sans-serif,
                system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Geist Mono', ui-monospace, 'SF Mono', 'Cascadia Code',
+  --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', 'Cascadia Code',
                monospace;
 
   /* --- Scale --- */

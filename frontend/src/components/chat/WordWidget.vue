@@ -6,13 +6,10 @@ const props = defineProps({
 
 const emit = defineEmits(['preview']);
 
+// 相对路径(/files/...)直接走同源,dev 由 vite proxy 转发到后端,不再写死 localhost:8080
 const handleDownload = (url, filename) => {
-  // If the backend runs on a different port in dev, we should use the API base URL.
-  // Since the URL might be a relative path like `/files/...`, we prefix it with the API base or just use it if it's full.
-  const fullUrl = url.startsWith('http') ? url : `http://localhost:8080${url}`;
-  
   const link = document.createElement('a');
-  link.href = fullUrl;
+  link.href = url;
   link.download = filename;
   document.body.appendChild(link);
   link.click();
@@ -20,8 +17,7 @@ const handleDownload = (url, filename) => {
 };
 
 const handlePreview = () => {
-  const fullUrl = props.url.startsWith('http') ? props.url : `http://localhost:8080${props.url}`;
-  emit('preview', fullUrl);
+  emit('preview', props.url);
 };
 </script>
 
@@ -69,6 +65,7 @@ const handlePreview = () => {
   border-radius: 12px;
   padding: 12px 14px;
   width: 320px;
+  max-width: 100%; /* 窄屏不溢出气泡 */
   margin-top: 8px;
   margin-bottom: 4px;
   cursor: pointer;

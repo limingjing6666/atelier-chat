@@ -4,9 +4,9 @@
  */
 import { ref, nextTick, onMounted } from 'vue';
 import { uploadSessionFile } from '@/api/sessions';
+import { toast } from '@/utils/toast';
 import EmojiPicker from 'vue3-emoji-picker';
 import 'vue3-emoji-picker/css';
-import StarBorder from '@/components/ui/StarBorder.vue';
 
 const props = defineProps({
   sessionId: { type: String, default: null },
@@ -83,7 +83,7 @@ const uploadedFiles = ref([]); // { name: string, status: 'uploading'|'done'|'er
 
 function triggerFileSelect() {
   if (!props.sessionId) {
-    alert("请先创建或选择一个会话");
+    toast.info('请先创建或选择一个会话');
     return;
   }
   fileInputRef.value?.click();
@@ -95,7 +95,7 @@ async function onFileSelected(e) {
   const file = files[0];
   
   if (file.size > 20 * 1024 * 1024) {
-    alert("文件大小不能超过 20MB");
+    toast.error('文件大小不能超过 20MB');
     e.target.value = '';
     return;
   }
@@ -150,8 +150,8 @@ onMounted(() => {
     </div>
     
     <div class="input-wrapper">
-      <div v-show="showEmoji" class="emoji-picker-overlay" @click="closeEmoji"></div>
-      <div v-show="showEmoji" class="emoji-picker-container" @click.stop>
+      <div class="emoji-picker-overlay" :class="{ 'picker-visible': showEmoji }" @click="closeEmoji"></div>
+      <div class="emoji-picker-container" :class="{ 'picker-visible': showEmoji }" @click.stop>
         <EmojiPicker 
           :native="true" 
           theme="dark" 
@@ -163,7 +163,7 @@ onMounted(() => {
         />
       </div>
 
-      <StarBorder as="div" class="input-container">
+      <div class="input-container">
         <div class="input-actions-left">
         <button class="action-btn" aria-label="Emoji" @click.stop="showEmoji = !showEmoji">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -200,7 +200,7 @@ onMounted(() => {
         <button
           class="send-btn"
           :class="{ loading: isStreaming }"
-          :disabled="!isStreaming && (!canSend || text.trim() === '')"
+          :disabled="!isStreaming && (!canSend || (text.trim() === '' && uploadedFiles.length === 0))"
           :aria-label="isStreaming ? 'Stop generating' : 'Send'"
           @click="onClick"
         >
@@ -213,7 +213,7 @@ onMounted(() => {
           </svg>
         </button>
       </div>
-    </StarBorder>
+    </div>
     </div>
   </div>
 </template>
@@ -238,6 +238,15 @@ onMounted(() => {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
   z-index: 99;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.emoji-picker-overlay.picker-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .emoji-picker-container {
@@ -250,6 +259,19 @@ onMounted(() => {
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: #1e1e21;
+  
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(10px) scale(0.95);
+  transform-origin: bottom left;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.emoji-picker-container.picker-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
 }
 
 .emoji-picker-container :deep(.v3-emoji-picker) {
@@ -267,7 +289,7 @@ onMounted(() => {
   flex-wrap: wrap;
   gap: 8px;
   width: 100%;
-  max-width: 800px;
+  max-width: 980px; /* 与输入框同宽,左对齐 */
   margin-bottom: 8px;
 }
 
@@ -285,8 +307,8 @@ onMounted(() => {
   opacity: 0.7;
 }
 .file-chip.done {
-  border-color: var(--accent);
-  background: rgba(26, 115, 232, 0.1);
+  border-color: rgba(var(--accent-rgb), 0.4);
+  background: var(--accent-soft);
 }
 .file-name {
   max-width: 150px;
@@ -311,28 +333,21 @@ onMounted(() => {
 
 .input-container {
   width: 100%;
-  border-radius: 16px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-  transition: box-shadow var(--t-base), transform 0.2s;
-  /* Override StarBorder default background to be transparent */
-  background: transparent !important;
-}
-
-:deep(.inner-content) {
   display: flex;
   align-items: flex-end;
   padding: 0.75rem 1rem;
   background: rgba(30, 30, 35, 0.85);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border-radius: 15px; /* 1px smaller than outer to fit inside */
-  width: 100%;
-  height: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  transition: border-color var(--t-base), box-shadow var(--t-base);
 }
 
 .input-container:focus-within {
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(220, 245, 117, 0.1);
-  transform: translateY(-2px);
+  border-color: rgba(220, 245, 117, 0.45);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 
 .input-actions-left {

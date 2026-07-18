@@ -13,7 +13,6 @@ import { ref, reactive } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import BallpitBackground from '@/components/backgrounds/BallpitBackground.vue';
-import CurvedInput from '@/components/ui/CurvedInput.vue';
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -79,12 +78,17 @@ async function handleLogin(e) {
 
 <template>
   <div class="auth-page">
-    <BallpitBackground 
+    <!-- 背景退居二线：少量、深色、慢速，只保留品牌质感不抢戏 -->
+    <BallpitBackground
+      :count="70"
+      :colors="[0x242424, 0x36451c, 0xdcf575, 0x1c1c1c]"
       :followCursor="false"
       :gravity="0.03"
       :friction="0.99"
       :maxVelocity="0.05"
       :wallBounce="0.5"
+      :minSize="0.4"
+      :maxSize="0.85"
     />
     <div class="auth-card">
       <div class="brand-header">
@@ -100,23 +104,15 @@ async function handleLogin(e) {
       <form @submit="handleLogin" class="auth-form" novalidate>
         <div class="form-group">
           <label for="username">用户名</label>
-          <CurvedInput
+          <input
+            id="username"
+            class="auth-input"
             v-model="form.userName"
             placeholder="请输入您的用户名"
             type="text"
             name="username"
-            :showButton="false"
-            :showIcon="false"
-            :bend="15"
-            :height="48"
-            theme="dark"
-            buttonColor="var(--accent)"
-            backgroundColor="rgba(0, 0, 0, 0.2)"
-            borderColor="rgba(255, 255, 255, 0.15)"
-            placeholderColor="rgba(255, 255, 255, 0.4)"
-            textColor="#ffffff"
-            width="100%"
-            @update:modelValue="errors.userName = ''"
+            autocomplete="username"
+            @input="errors.userName = ''"
           />
           <span v-if="errors.userName" class="field-error">{{ errors.userName }}</span>
         </div>
@@ -126,23 +122,15 @@ async function handleLogin(e) {
             <label for="password">密码</label>
             <a href="#" class="forgot-link" @click.prevent="errors.form = '演示项目,密码请回忆一下'">忘记密码?</a>
           </div>
-          <CurvedInput
+          <input
+            id="password"
+            class="auth-input"
             v-model="form.password"
             placeholder="请输入您的密码"
             type="password"
             name="password"
-            :showButton="false"
-            :showIcon="false"
-            :bend="15"
-            :height="48"
-            theme="dark"
-            buttonColor="var(--accent)"
-            backgroundColor="rgba(0, 0, 0, 0.2)"
-            borderColor="rgba(255, 255, 255, 0.15)"
-            placeholderColor="rgba(255, 255, 255, 0.4)"
-            textColor="#ffffff"
-            width="100%"
-            @update:modelValue="errors.password = ''"
+            autocomplete="current-password"
+            @input="errors.password = ''"
           />
           <span v-if="errors.password" class="field-error">{{ errors.password }}</span>
         </div>
@@ -188,19 +176,13 @@ async function handleLogin(e) {
 .auth-card {
   width: 100%;
   max-width: 420px;
-  background: linear-gradient(135deg, rgba(20, 20, 25, 0.6) 0%, rgba(10, 10, 15, 0.8) 100%);
+  background: rgba(14, 14, 17, 0.82);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
-  /* Inner glass edge */
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-top: 1px solid rgba(255, 255, 255, 0.25);
-  border-left: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 24px;
   padding: 3rem 2.5rem;
-  box-shadow: 
-    0 24px 60px rgba(0, 0, 0, 0.6),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
-    0 0 80px rgba(212, 237, 49, 0.05); /* subtle ambient glow */
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
   position: relative;
   z-index: 10;
   animation: floatUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -265,22 +247,29 @@ async function handleLogin(e) {
 
 label {
   font-size: 0.875rem;
-  color: rgba(255, 255, 255, 0.95);
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  color: rgba(255, 255, 255, 0.85);
+  font-weight: 500;
 }
 
-/* Neon dot next to label */
-label::before {
-  content: '';
-  display: block;
-  width: 6px;
-  height: 6px;
-  background: var(--accent);
-  border-radius: 50%;
-  box-shadow: 0 0 8px var(--accent);
+.auth-input {
+  width: 100%;
+  height: 48px;
+  padding: 0 1rem;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  color: #fff;
+  font-size: 0.95rem;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.auth-input::placeholder {
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.auth-input:focus {
+  border-color: rgba(220, 245, 117, 0.5);
+  background: rgba(0, 0, 0, 0.45);
 }
 
 .password-label-row {
@@ -300,8 +289,7 @@ label::before {
 }
 
 .forgot-link:hover {
-  background: rgba(212, 237, 49, 0.1);
-  box-shadow: 0 0 10px rgba(212, 237, 49, 0.2);
+  color: #e6ff7a;
 }
 
 .field-error {
@@ -312,71 +300,44 @@ label::before {
 }
 
 .form-error {
-  background: rgba(255, 90, 95, 0.15);
-  border: 1px solid rgba(255, 90, 95, 0.4);
+  background: rgba(255, 90, 95, 0.12);
+  border: 1px solid rgba(255, 90, 95, 0.35);
   color: #ffb4b6;
   padding: 0.75rem 1rem;
   border-radius: 12px;
   font-size: var(--fs-sm);
   margin-top: -0.25rem;
   text-align: center;
-  box-shadow: 0 4px 12px rgba(255, 90, 95, 0.1);
 }
 
-/* Holographic Breathing Button */
 .submit-btn {
   margin-top: 1rem;
   width: 100%;
   padding: 1rem;
-  background: linear-gradient(135deg, var(--accent) 0%, #b3cf22 100%);
-  color: #000000;
-  border-radius: 30px; /* Pill shape */
-  font-size: 1.05rem;
-  font-weight: 700;
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
   border: none;
   cursor: pointer;
-  box-shadow: 
-    0 8px 24px rgba(212, 237, 49, 0.4),
-    inset 0 2px 4px rgba(255, 255, 255, 0.4);
-  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  position: relative;
-  overflow: hidden;
-}
-
-.submit-btn::after {
-  content: '';
-  position: absolute;
-  top: 0; left: -100%;
-  width: 50%; height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
-  transition: all 0.5s ease;
+  transition: background 0.2s ease, transform 0.15s ease;
 }
 
 .submit-btn:hover:not(:disabled) {
-  transform: translateY(-2px) scale(1.02);
-  box-shadow: 
-    0 12px 32px rgba(212, 237, 49, 0.6),
-    inset 0 2px 4px rgba(255, 255, 255, 0.5);
-  filter: brightness(1.1);
-}
-
-.submit-btn:hover:not(:disabled)::after {
-  left: 200%;
-  transition: all 0.8s ease;
+  background: #e6ff7a;
 }
 
 .submit-btn:active:not(:disabled) {
-  transform: translateY(2px) scale(0.98);
-  box-shadow: 0 4px 12px rgba(212, 237, 49, 0.3);
+  transform: translateY(1px);
 }
 
 .submit-btn:disabled {
   background: rgba(255, 255, 255, 0.1);
   color: rgba(255, 255, 255, 0.4);
-  box-shadow: none;
   cursor: not-allowed;
 }
 

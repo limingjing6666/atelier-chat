@@ -13,9 +13,16 @@
  */
 import { computed } from 'vue';
 import { renderMarkdown } from '@/utils/markdown';
+import { toast } from '@/utils/toast';
 import ClockWidget from './ClockWidget.vue';
 import WeatherWidget from './WeatherWidget.vue';
 import WordWidget from './WordWidget.vue';
+
+/** Base64 → UTF-8 字符串(替代废弃的 escape/atob 组合) */
+function decodeB64(b64) {
+  const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
+  return new TextDecoder('utf-8').decode(bytes);
+}
 
 const props = defineProps({
   message: { type: Object, required: true }
@@ -59,13 +66,29 @@ const renderedHtml = computed(() => {
 const initial = computed(() => (props.message.role === 'user' ? 'L' : 'A'));
 
 function handleHtmlClick(e) {
+  // 代码块"复制"按钮
+  const copyBtn = e.target.closest('.code-copy-btn');
+  if (copyBtn) {
+    const b64Code = copyBtn.getAttribute('data-code');
+    if (b64Code) {
+      try {
+        navigator.clipboard.writeText(decodeB64(b64Code));
+        toast.success('代码已复制');
+      } catch (err) {
+        console.error('Failed to copy code', err);
+        toast.error('复制失败');
+      }
+    }
+    return;
+  }
+
   // 如果点击的是 preview-html-btn 或其内部的 SVG/路径
   const btn = e.target.closest('.preview-html-btn');
   if (btn) {
     const b64Code = btn.getAttribute('data-code');
     if (b64Code) {
       try {
-        const code = decodeURIComponent(escape(atob(b64Code)));
+        const code = decodeB64(b64Code);
         emit('preview', { type: 'html', content: code });
       } catch (err) {
         console.error('Failed to decode HTML payload', err);
@@ -290,6 +313,35 @@ function handleHtmlClick(e) {
   font-weight: 600;
 }
 
+:deep(.code-header-right) {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+:deep(.code-copy-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border-radius: 5px;
+  background: transparent;
+  border: none;
+  color: var(--fg-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--t-fast), color var(--t-fast), background var(--t-fast);
+}
+
+:deep(.code-block-wrapper:hover) .code-copy-btn {
+  opacity: 1;
+}
+
+:deep(.code-copy-btn:hover) {
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.08);
+}
+
 :deep(.code-block-wrapper > pre) {
   margin: 0 !important;
   border: none !important;
@@ -327,6 +379,5 @@ function handleHtmlClick(e) {
   background: rgba(220, 245, 117, 0.15);
   border-color: rgba(220, 245, 117, 0.5);
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(220, 245, 117, 0.15);
 }
 </style>

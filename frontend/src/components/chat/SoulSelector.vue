@@ -33,8 +33,8 @@ function selectSoul(id) {
 
 <template>
   <div class="soul-selector">
-    <div class="selector-title">Select Personality</div>
-    <div v-if="isLoading" class="loading-state">Loading...</div>
+    <div class="selector-title">选择对话性格</div>
+    <div v-if="isLoading" class="loading-state">加载中...</div>
     <div v-else class="soul-pills">
       <button 
         class="soul-pill" 
@@ -42,7 +42,7 @@ function selectSoul(id) {
         @click="selectSoul(null)"
       >
         <PhRobot :size="16" />
-        Default Assistant
+        默认助手
       </button>
       <button 
         v-for="s in souls" 

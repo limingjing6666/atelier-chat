@@ -7,6 +7,7 @@
 import { ref, onMounted } from 'vue';
 import { getStatus, bindToken, unbindToken, testToken } from '@/api/github';
 import { PhX,PhGithubLogo,PhFloppyDisk,PhTrash,PhSealCheck,PhWarning,PhSparkle } from '@phosphor-icons/vue';
+import ConfirmModal from '@/components/ui/ConfirmModal.vue';
 
 const emit = defineEmits(['close']);
 
@@ -15,6 +16,7 @@ const tokenInput = ref('');        // 用户输入的 Token
 const isBinding = ref(false);
 const isTesting = ref(false);
 const isUnbinding = ref(false);
+const showUnbindConfirm = ref(false); // 解绑二次确认弹窗
 const message = ref(null);         // {type: 'success'|'error', text}
 const testProfile = ref('');       // 测试返回的 GitHub 资料
 
@@ -67,8 +69,12 @@ async function onTest() {
   }
 }
 
-async function onUnbind() {
-  if (!confirm('确定要解绑 GitHub Token 吗?解绑后 AI 将无法再操作你的 GitHub。')) return;
+function onUnbind() {
+  showUnbindConfirm.value = true;
+}
+
+async function confirmUnbind() {
+  showUnbindConfirm.value = false;
   isUnbinding.value = true;
   message.value = null;
   testProfile.value = '';
@@ -181,6 +187,17 @@ function formatTime(iso) {
         </div>
       </div>
     </div>
+
+    <ConfirmModal
+      v-if="showUnbindConfirm"
+      title="解绑 GitHub Token"
+      description="确定要解绑 GitHub Token 吗？解绑后 AI 将无法再操作你的 GitHub。"
+      confirm-text="确认解绑"
+      @close="showUnbindConfirm = false"
+      @confirm="confirmUnbind"
+    >
+      <template #icon><PhTrash :size="24" weight="fill" /></template>
+    </ConfirmModal>
   </div>
 </template>
 
@@ -384,11 +401,9 @@ function formatTime(iso) {
   color: var(--accent-fg);
   border-color: var(--accent);
   font-weight: 600;
-  box-shadow: 0 4px 16px rgba(220, 245, 117, 0.2);
 }
 .btn.primary:hover:not(:disabled) {
   background: #e6ff7a;
-  box-shadow: 0 6px 20px rgba(220, 245, 117, 0.3);
 }
 
 .btn.danger { color: #f87171; border-color: rgba(248, 113, 113, 0.2); background: rgba(248, 113, 113, 0.05); }

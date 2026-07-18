@@ -9,6 +9,9 @@ import {
   uploadDocument,
   deleteDocument
 } from '@/api/kb';
+import ConfirmModal from '@/components/ui/ConfirmModal.vue';
+import { toast } from '@/utils/toast';
+import { PhTrash } from '@phosphor-icons/vue';
 
 const router = useRouter();
 
@@ -20,6 +23,8 @@ const documents = ref([]);
 const isKbLoading = ref(false);
 const isDocLoading = ref(false);
 const showCreateModal = ref(false);
+const pendingDeleteKbId = ref(null);  // 待确认删除的知识库 id
+const pendingDeleteDocId = ref(null); // 待确认删除的文档 id
 
 // Form
 const newKbName = ref('');
@@ -36,7 +41,7 @@ async function fetchKBs() {
       selectKb(kbs.value[0].id);
     }
   } catch (err) {
-    alert('加载知识库失败: ' + err.message);
+    toast.error('加载知识库失败: ' + err.message);
   } finally {
     isKbLoading.value = false;
   }
@@ -112,13 +117,18 @@ async function handleCreateKb() {
     newKbDesc.value = '';
     await fetchKBs();
   } catch (err) {
-    alert('创建失败: ' + err.message);
+    toast.error('创建失败: ' + err.message);
   }
 }
 
 // Delete KB
-async function handleDeleteKb(kbId) {
-  if (!confirm('确定删除此知识库吗？其下所有文档和向量数据将被永久删除！')) return;
+function handleDeleteKb(kbId) {
+  pendingDeleteKbId.value = kbId;
+}
+
+async function confirmDeleteKb() {
+  const kbId = pendingDeleteKbId.value;
+  pendingDeleteKbId.value = null;
   try {
     await deleteKnowledgeBase(kbId);
     if (activeKbId.value === kbId) {
@@ -128,7 +138,7 @@ async function handleDeleteKb(kbId) {
     }
     await fetchKBs();
   } catch (err) {
-    alert('删除失败: ' + err.message);
+    toast.error('删除失败: ' + err.message);
   }
 }
 
@@ -149,19 +159,24 @@ async function onFileSelected(event) {
     event.target.value = '';
     await fetchDocuments();
   } catch (err) {
-    alert('上传失败: ' + err.message);
+    toast.error('上传失败: ' + err.message);
   }
 }
 
 // Delete Doc
-async function handleDeleteDoc(docId) {
-  if (!confirm('确定删除此文档吗？')) return;
+function handleDeleteDoc(docId) {
+  pendingDeleteDocId.value = docId;
+}
+
+async function confirmDeleteDoc() {
+  const docId = pendingDeleteDocId.value;
+  pendingDeleteDocId.value = null;
   try {
     await deleteDocument(activeKbId.value, docId);
     await fetchDocuments();
     await fetchKBsSilently();
   } catch (err) {
-    alert('删除失败: ' + err.message);
+    toast.error('删除失败: ' + err.message);
   }
 }
 
@@ -326,6 +341,30 @@ onUnmounted(() => {
         </div>
       </div>
     </div>
+
+    <!-- 删除知识库确认 -->
+    <ConfirmModal
+      v-if="pendingDeleteKbId"
+      title="删除知识库"
+      description="确定删除此知识库吗？其下所有文档和向量数据将被永久删除！"
+      confirm-text="确认删除"
+      @close="pendingDeleteKbId = null"
+      @confirm="confirmDeleteKb"
+    >
+      <template #icon><PhTrash :size="24" weight="fill" /></template>
+    </ConfirmModal>
+
+    <!-- 删除文档确认 -->
+    <ConfirmModal
+      v-if="pendingDeleteDocId"
+      title="删除文档"
+      description="确定删除此文档吗？其向量数据将被一并清除。"
+      confirm-text="确认删除"
+      @close="pendingDeleteDocId = null"
+      @confirm="confirmDeleteDoc"
+    >
+      <template #icon><PhTrash :size="24" weight="fill" /></template>
+    </ConfirmModal>
   </div>
 </template>
 
@@ -464,7 +503,6 @@ onUnmounted(() => {
   height: 40%;
   background: var(--accent);
   border-radius: 0 4px 4px 0;
-  box-shadow: 0 0 12px var(--accent);
 }
 
 .kb-item-info {
@@ -563,12 +601,11 @@ onUnmounted(() => {
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 4px 16px rgba(220, 245, 117, 0.3);
 }
 
 .upload-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 24px rgba(220, 245, 117, 0.4);
+  background: #e6ff7a;
 }
 .upload-btn:active {
   transform: translateY(0);
@@ -649,7 +686,7 @@ onUnmounted(() => {
 }
 
 .status-badge.processing { background: rgba(59, 130, 246, 0.1); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.2); }
-.status-badge.ready { background: rgba(220, 245, 117, 0.1); color: var(--accent); border: 1px solid rgba(220, 245, 117, 0.2); box-shadow: 0 0 10px rgba(220, 245, 117, 0.1); }
+.status-badge.ready { background: rgba(220, 245, 117, 0.1); color: var(--accent); border: 1px solid rgba(220, 245, 117, 0.2); }
 .status-badge.failed { background: rgba(239, 68, 68, 0.1); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.2); }
 
 .error-msg {
@@ -835,7 +872,7 @@ onUnmounted(() => {
   transition: all 0.2s;
 }
 .submit-btn:hover:not(:disabled) {
-  box-shadow: 0 4px 12px rgba(220, 245, 117, 0.3);
+  background: #e6ff7a;
   transform: translateY(-1px);
 }
 .submit-btn:disabled {

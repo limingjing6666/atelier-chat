@@ -769,7 +769,9 @@ let spheresInstance = null;
 
 onMounted(() => {
   if (canvasRef.value) {
-    spheresInstance = createBallpit(canvasRef.value, props);
+    // 传浅拷贝而非只读的 props：createBallpit 内部会往配置对象上
+    // 写入真实的 maxX/maxY 边界，直接写 props 会被 Vue 拦截并告警
+    spheresInstance = createBallpit(canvasRef.value, { ...props });
   }
 });
 
