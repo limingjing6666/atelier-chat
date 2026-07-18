@@ -10,8 +10,8 @@ import static dev.langchain4j.service.spring.AiServiceWiringMode.EXPLICIT;
         streamingChatModel = "openAiStreamingChatModel",
         chatMemoryProvider = "chatMemoryProvider",
         tools = {"internetTools", "emailTools", "memoryTools",
-                 "knowledgeTools", "documentTools", "githubTools"}
-//        contentRetriever = "contentRetriever"
+                 "knowledgeTools", "documentTools", "githubTools"},
+        contentRetriever = "userAwareContentRetriever"
 )
 public interface SeparateChatAssistant {
 

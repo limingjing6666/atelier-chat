@@ -38,10 +38,9 @@ public class KnowledgeTools {
     @Autowired
     private ToolSessionResolver sessionResolver;
 
-    /**
-     * 知识库检索工具(父子索引架构)。
-     * 用子块做语义检索 → 通过 parentId 回溯父块 → 返回完整上下文给大模型。
-     */
+    // ========== 以下工具已由 UserAwareContentRetriever 替代 ==========
+    // 保留代码以备回滚或对比,启用 ContentRetriever 后避免重复检索故注释
+    /*
     @Tool("从用户的知识库中检索信息。当用户提出与他上传的文档、资料相关的问题时，调用此工具进行语义检索。")
     public String searchKnowledgeBase(
             @ToolMemoryId String sessionId,
@@ -94,6 +93,8 @@ public class KnowledgeTools {
             return "知识库检索出错: " + e.getMessage();
         }
     }
+    */
+    // ========== 以下 searchSessionFiles 保留(会话临时文件检索,ContentRetriever 不覆盖) ==========
 
     /**
      * 会话临时文件检索工具。
