@@ -79,7 +79,7 @@ LangChain4j · Spring Boot 3.5 · DeepSeek · MongoDB · ChromaDB
 
 **第二道 · 反思兜底**
 
-模型难免有疏漏。所以**每 5 轮对话后，一个独立的反思 Agent 在后台审查最近的对话**，检查有没有该记但漏记的。如果有，它自己调记忆工具补上。
+模型难免有疏漏。所以**每 3 轮对话后，一个独立的反思 Agent 在后台审查最近的对话**，检查有没有该记但漏记的。如果有，它自己调记忆工具补上。
 
 ```
 用户发消息 → 主对话流式回复 → onCompleteResponse 钩子
@@ -88,7 +88,7 @@ LangChain4j · Spring Boot 3.5 · DeepSeek · MongoDB · ChromaDB
                                     ↓ 每 5 轮
                         异步反思 Agent (独立线程池)
                                     ↓
-                        审查最近 10 条对话
+                        审查最近 20 条对话
                         ├─ 有值得记的 → 调 memory 工具写入
                         └─ 没有 → 回复 [NO_MEMORY_UPDATE]
                                     ↓ 任何异常
@@ -167,7 +167,7 @@ SSE 流式输出，打字机效果，不用等整段回复。
            │       │ Service (异步)  │      │
            │       └───────┬────────┘      │
            └───────────────┼───────────────┘
-                           │ 每 5 轮
+                           │ 每 3 轮
                   ┌────────▼────────┐
                   │ ReflectionAgent │ 独立线程池
                   │ (非流式 AiService)│ 30s timeout
@@ -200,8 +200,11 @@ SSE 流式输出，打字机效果，不用等整段回复。
 ### 三步启动
 
 ```bash
-# 1️⃣ 填入你的 API Key
-#    编辑 src/main/resources/application.yaml
+# 1️⃣ 配置密钥(真实密钥不入库)
+#    复制密钥模板并填入你自己的 key:
+cp src/main/resources/application-local.yaml.example src/main/resources/application-local.yaml
+#    (Windows cmd 无 cp 命令,手动复制文件亦可)
+#    application-local.yaml 已被 .gitignore 忽略,可放心填写真实密钥
 
 # 2️⃣ 编译
 mvn clean compile
@@ -209,6 +212,8 @@ mvn clean compile
 # 3️⃣ 启动
 mvn spring-boot:run
 ```
+
+> **密钥管理约定**：`application.yaml` 中所有密钥均为 `${ENV_VAR:}` 占位符，应用默认激活 `local` profile 从 `application-local.yaml` 读取。生产环境请通过环境变量注入（`DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY`、`TAVILY_API_KEY`、`WEATHER_API_KEY`、`QQ_EMAIL_AUTH_CODE`、`JWT_SECRET`、`GITHUB_MASTER_KEY`），或用 `SPRING_PROFILES_ACTIVE` 切换 profile。
 
 打开 `http://localhost:8080`，开始对话。
 

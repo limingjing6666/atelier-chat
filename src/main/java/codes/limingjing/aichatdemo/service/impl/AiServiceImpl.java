@@ -93,7 +93,7 @@ public class AiServiceImpl implements AiService {
             systemMessage = buildSystemPrompt(session, currentUsername);
             promptSnapshotCache.put(sessionId, systemMessage);
         }
-        log.info("systemPrompt:\n{}", systemMessage);
+//        log.info("systemPrompt:\n{}", systemMessage);
 
         TokenStream tokenStream = separateChatAssistant.chat(sessionId, systemMessage, userMessage);
 
@@ -131,14 +131,16 @@ public class AiServiceImpl implements AiService {
                     if (isFirstMessage) {
                         chatSessionService.autoTitleFromFirstMessage(sessionId, userMessage);
                     }
-                    // 原本写入向量库的代码已被移除，改用基于 MongoDB 的主动历史检索 (searchChatHistory 工具)
-                    // 原本的第三层记忆（异步更新用户画像）已被移除，改用 Tool Calling 主动记录机制。
 
-                    // 触发记忆反思(方案 B+C):每 N 轮异步检查是否有值得保存到 memory 的信息
+                    // 先关闭 SSE,再触发反思(问题 5 修复)
+                    // 原顺序 tick → complete 语义倒置:tick 是"对话后反思",应在用户收到结束信号之后触发
+                    // 虽然 tick 内部有 try-catch 不阻塞,但交换顺序能确保即使未来有人在 tick 加同步逻辑,
+                    // 也不影响 SSE 正常关闭,也不让用户多等
+                    emitter.complete();
+
+                    // 触发记忆反思:每 N 轮异步检查是否有值得保存到 memory 的信息
                     // 参考 Hermes Agent 的 Periodic Nudge 机制,不依赖模型自觉
                     memoryReflectionService.tick(sessionId);
-
-                    emitter.complete();
                 })
                 .onError(emitter::completeWithError)
                 .start();

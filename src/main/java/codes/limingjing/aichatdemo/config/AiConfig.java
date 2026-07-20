@@ -84,15 +84,18 @@ public class AiConfig {
      *   - 反思任务(IO 等待型,30s timeout)占满线程池时,文档处理被阻塞
      *
      * 反思任务特征:
-     *   - 触发频率低(每 5 轮一次,单 session 串行)
+     *   - 触发频率低(每 3 轮一次,单 session 串行)
      *   - 单次执行时间中等(DeepSeek 非流式调用,通常 2-10s)
      *   - 失败可容忍(静默降级)
      *
      * 参数选择:
      *   - core=2:常态并发 2 个反思任务足够(多用户同时触发)
      *   - max=5:高峰期扩容上限
-     *   - queue=20:短队列,超出直接丢弃(反思是 best-effort,不需要强可靠)
-     *   - 拒绝策略:DiscardPolicy,静默丢弃,反思失败不影响任何业务
+     *   - queue=20:短队列,超出直接拒绝(反思是 best-effort)
+     *   - 拒绝策略:AbortPolicy,抛 RejectedExecutionException,让 ReflectionExecutor
+     *     显式捕获并清理 inFlightReflections 标记(P0 bug 修复)
+     *     注意:不能用 DiscardPolicy,会静默丢弃任务导致 inFlightReflections 永不清除,
+     *     使该 session 的反思永久阻塞
      */
     @Bean(name = "memoryReflectionExecutor")
     public Executor memoryReflectionExecutor() {
@@ -101,7 +104,7 @@ public class AiConfig {
         executor.setMaxPoolSize(5);
         executor.setQueueCapacity(20);
         executor.setThreadNamePrefix("Memory-Reflect-");
-        executor.setRejectedExecutionHandler(new java.util.concurrent.ThreadPoolExecutor.DiscardPolicy());
+        executor.setRejectedExecutionHandler(new java.util.concurrent.ThreadPoolExecutor.AbortPolicy());
         executor.initialize();
         return executor;
     }

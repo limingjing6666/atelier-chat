@@ -55,11 +55,18 @@ public class SeparateChatAssistantConfig {
             @Value("${langchain4j.open-ai.chat-model.base-url}") String baseUrl,
             @Value("${langchain4j.open-ai.chat-model.api-key}") String apiKey,
             @Value("${langchain4j.open-ai.chat-model.model-name}") String modelName,
+            @Value("${langchain4j.open-ai.chat-model.log-requests:false}") boolean logRequests,
+            @Value("${langchain4j.open-ai.chat-model.log-responses:false}") boolean logResponses,
             @Value("${ai.memory.reflection.timeout-ms:30000}") long timeoutMs) {
         return OpenAiChatModel.builder()
                 .baseUrl(baseUrl)
                 .apiKey(apiKey)
                 .modelName(modelName)
+                // 注意:这两个开关只作用于反思模型(手动 Bean,AutoConfig 不生效)。
+                // 诊断"反思不记录"时必须开 true,否则看不到模型实际返回的是
+                // tool_call 还是纯文本——这是定位根因的决定性证据。
+                .logRequests(logRequests)
+                .logResponses(logResponses)
                 .timeout(Duration.ofMillis(timeoutMs))
                 .build();
     }
