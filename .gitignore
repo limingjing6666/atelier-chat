@@ -9,6 +9,7 @@ target/
 *.jar
 *.war
 *.ear
+.mvn/
 HELP.md
 
 # Spring Boot 本地覆盖配置(保留主 application.yaml)
@@ -108,3 +109,4 @@ ehthumbs_vista.db
 .claude/
 .trae/
 .playwright-mcp/
+doc/
