@@ -10,12 +10,20 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 
 import java.time.Duration;
+import java.util.Map;
+import java.util.UUID;
 
 @Configuration
 public class SeparateChatAssistantConfig {
 
+    private static final Map<String, Object> GO_PARAMETERS = Map.of("thinking", Map.of("type", "disabled"));
+
+    private final Map<String, String> goHeaders = Map.of(
+            "x-opencode-session", "ses_" + UUID.randomUUID().toString().replace("-", ""),
+            "User-Agent", "Ai-chat-demo/1.0");
 
     @Autowired
     MongoChatMemoryStore mongoChatMemoryStore;
@@ -35,13 +43,17 @@ public class SeparateChatAssistantConfig {
     public OpenAiStreamingChatModel openAiStreamingChatModel(
             @Value("${langchain4j.open-ai.chat-model.base-url}") String baseUrl,
             @Value("${langchain4j.open-ai.chat-model.api-key}") String apiKey,
-            @Value("${langchain4j.open-ai.chat-model.model-name}") String modelName) {
-        return OpenAiStreamingChatModel.builder()
+            @Value("${langchain4j.open-ai.chat-model.model-name}") String modelName,
+            Environment environment) {
+        var builder = OpenAiStreamingChatModel.builder()
                 .baseUrl(baseUrl)
                 .apiKey(apiKey)
                 .modelName(modelName)
-                .accumulateToolCallId(false) // <--- 修复 Bug 的关键：禁止 ID 累加
-                .build();
+                .accumulateToolCallId(false); // 禁止 ID 累加
+        if (environment.matchesProfiles("opencode-go")) {
+            builder.customHeaders(goHeaders).customParameters(GO_PARAMETERS);
+        }
+        return builder.build();
     }
 
     /**
@@ -57,8 +69,9 @@ public class SeparateChatAssistantConfig {
             @Value("${langchain4j.open-ai.chat-model.model-name}") String modelName,
             @Value("${langchain4j.open-ai.chat-model.log-requests:false}") boolean logRequests,
             @Value("${langchain4j.open-ai.chat-model.log-responses:false}") boolean logResponses,
-            @Value("${ai.memory.reflection.timeout-ms:30000}") long timeoutMs) {
-        return OpenAiChatModel.builder()
+            @Value("${ai.memory.reflection.timeout-ms:30000}") long timeoutMs,
+            Environment environment) {
+        var builder = OpenAiChatModel.builder()
                 .baseUrl(baseUrl)
                 .apiKey(apiKey)
                 .modelName(modelName)
@@ -67,8 +80,11 @@ public class SeparateChatAssistantConfig {
                 // tool_call 还是纯文本——这是定位根因的决定性证据。
                 .logRequests(logRequests)
                 .logResponses(logResponses)
-                .timeout(Duration.ofMillis(timeoutMs))
-                .build();
+                .timeout(Duration.ofMillis(timeoutMs));
+        if (environment.matchesProfiles("opencode-go")) {
+            builder.customHeaders(goHeaders).customParameters(GO_PARAMETERS);
+        }
+        return builder.build();
     }
 
     /**

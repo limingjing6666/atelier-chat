@@ -70,10 +70,17 @@ hs_err_pid*.log
 
 # -------------------- 环境变量 / 密钥 --------------------
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!.env.*.example
 secrets.yml
 secrets.yaml
+*.pem
+*.key
+*.p12
+*.pfx
+.vercel/
+.wrangler/
 
 # -------------------- 测试覆盖率 --------------------
 coverage/

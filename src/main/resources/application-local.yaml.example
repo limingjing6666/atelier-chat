@@ -7,6 +7,11 @@
 # 本模板文件不含真实密钥,可安全提交到仓库。
 # ====================================================================
 
+# 本地 MySQL 密码
+spring:
+  datasource:
+    password: ""
+
 # DeepSeek API Key(主对话 + 反思模型)—— https://platform.deepseek.com
 langchain4j:
   open-ai:

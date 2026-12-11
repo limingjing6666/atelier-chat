@@ -1,0 +1,6 @@
+langchain4j:
+  open-ai:
+    chat-model:
+      base-url: https://opencode.ai/inference/go/openai/v1
+      api-key: ${OPENCODE_GO_API_KEY}
+      model-name: deepseek-v4.1-flash
