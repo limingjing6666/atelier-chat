@@ -215,8 +215,6 @@ mvn spring-boot:run
 
 > **密钥管理约定**：`application.yaml` 中所有密钥均为 `${ENV_VAR:}` 占位符，应用默认激活 `local` profile 从 `application-local.yaml` 读取。生产环境请通过环境变量注入（`DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY`、`TAVILY_API_KEY`、`WEATHER_API_KEY`、`QQ_EMAIL_AUTH_CODE`、`JWT_SECRET`、`GITHUB_MASTER_KEY`），或用 `SPRING_PROFILES_ACTIVE` 切换 profile。
 
-可选：已有 OpenCode Go 密钥时，设置 `OPENCODE_GO_API_KEY` 并使用 `SPRING_PROFILES_ACTIVE=local,opencode-go`。 [OpenCode Go 文档](https://opencode.ai/docs/console/go/)
-
 ### 连接个人 QQ 邮箱
 
 部署时通过环境变量 `EMAIL_CONNECTION_MASTER_KEY` 设置并长期保留一个随机加密密钥。QQ 邮箱用户可以在侧栏点击「连接邮箱」，输入邮箱地址和 SMTP 授权码。服务验证 SMTP 登录后会加密保存授权码。绑定后，聊天中的发信工具会使用个人邮箱。站点可设置 `QQ_EMAIL_FROM` 和 `QQ_EMAIL_AUTH_CODE`，供未绑定个人邮箱的用户发信。
