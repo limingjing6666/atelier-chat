@@ -217,7 +217,7 @@ mvn spring-boot:run
 
 ### 连接个人 QQ 邮箱
 
-部署时通过环境变量 `EMAIL_CONNECTION_MASTER_KEY` 设置并长期保留一个随机加密密钥。QQ 邮箱用户可以在侧栏点击「连接邮箱」，输入邮箱地址和 SMTP 授权码。服务验证 SMTP 登录后会加密保存授权码。绑定后，聊天中的发信工具会使用个人邮箱。断开连接后，发信工具会使用站点配置的发件邮箱。
+部署时通过环境变量 `EMAIL_CONNECTION_MASTER_KEY` 设置并长期保留一个随机加密密钥。QQ 邮箱用户可以在侧栏点击「连接邮箱」，输入邮箱地址和 SMTP 授权码。服务验证 SMTP 登录后会加密保存授权码。绑定后，聊天中的发信工具会使用个人邮箱。站点可设置 `QQ_EMAIL_FROM` 和 `QQ_EMAIL_AUTH_CODE`，供未绑定个人邮箱的用户发信。
 
 ### 使用 OpenCode Go 的 DeepSeek
 
