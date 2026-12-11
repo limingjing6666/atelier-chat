@@ -215,20 +215,11 @@ mvn spring-boot:run
 
 > **密钥管理约定**：`application.yaml` 中所有密钥均为 `${ENV_VAR:}` 占位符，应用默认激活 `local` profile 从 `application-local.yaml` 读取。生产环境请通过环境变量注入（`DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY`、`TAVILY_API_KEY`、`WEATHER_API_KEY`、`QQ_EMAIL_AUTH_CODE`、`JWT_SECRET`、`GITHUB_MASTER_KEY`），或用 `SPRING_PROFILES_ACTIVE` 切换 profile。
 
+可选：已有 OpenCode Go 密钥时，设置 `OPENCODE_GO_API_KEY` 并使用 `SPRING_PROFILES_ACTIVE=local,opencode-go`。 [OpenCode Go 文档](https://opencode.ai/docs/console/go/)
+
 ### 连接个人 QQ 邮箱
 
 部署时通过环境变量 `EMAIL_CONNECTION_MASTER_KEY` 设置并长期保留一个随机加密密钥。QQ 邮箱用户可以在侧栏点击「连接邮箱」，输入邮箱地址和 SMTP 授权码。服务验证 SMTP 登录后会加密保存授权码。绑定后，聊天中的发信工具会使用个人邮箱。站点可设置 `QQ_EMAIL_FROM` 和 `QQ_EMAIL_AUTH_CODE`，供未绑定个人邮箱的用户发信。
-
-### 使用 OpenCode Go 的 DeepSeek
-
-在 OpenCode Console 的 **Settings → Privacy → Regions** 启用 **Global**，并设置环境变量 `OPENCODE_GO_API_KEY`。本地使用 PowerShell 启动时，将 `opencode-go` 放在 `local` 之后，让 Go 的模型地址和密钥覆盖本地 DeepSeek 配置。
-
-```powershell
-$env:SPRING_PROFILES_ACTIVE = "local,opencode-go"
-mvn spring-boot:run
-```
-
-启动后，聊天和记忆反思使用 `deepseek-v4.1-flash`。Go 模式关闭思考模式，以兼容现有工具调用历史。启动时为当前应用实例生成 OpenCode 会话头。 [OpenCode Go 文档](https://opencode.ai/docs/console/go/)
 
 打开 `http://localhost:8080`，开始对话。
 
